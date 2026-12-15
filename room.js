@@ -1,0 +1,599 @@
+import * as THREE from 'three';
+import {
+  ROOM, RUG, COLORS,
+  box, cylinder, roundedBox, sphere, standard, applyShadows,
+  createWallpaperTexture, createWoodTexture, createRugTexture, createSkyTexture, createArtTexture,
+  clamp,
+} from './utils.js';
+
+/* ------------------------------------------------------------------ */
+/*  Curtains with real pleated geometry (and a tiny idle sway)         */
+/* ------------------------------------------------------------------ */
+
+function createCurtain({ width, height, pleats, depth, material, renderOrder = 0 }) {
+  const geometry = new THREE.PlaneGeometry(width, height, 36, 14);
+  const pos = geometry.attributes.position;
+  const base = new Float32Array(pos.array.length);
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const u = x / width + 0.5;
+    const v = y / height + 0.5; // 0 bottom, 1 top
+    const fold = Math.cos(u * Math.PI * 2 * pleats);
+    const fold2 = Math.sin(u * Math.PI * 2 * pleats + 0.8) * 0.25;
+    const amp = depth * (0.72 + 0.28 * v);
+    pos.setZ(i, (fold + fold2) * amp);
+    // Very slight flare towards the hem so the fabric feels softer.
+    pos.setX(i, x * (1 + (1 - v) * 0.035));
+  }
+  base.set(pos.array);
+  geometry.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.userData.curtain = { base, width, height, phase: Math.random() * 10, amp: 0.012 };
+  mesh.renderOrder = renderOrder;
+  return mesh;
+}
+
+function updateCurtains(meshes, time) {
+  for (const mesh of meshes) {
+    const data = mesh.userData.curtain;
+    const pos = mesh.geometry.attributes.position;
+    const arr = pos.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      const u = data.base[i] / data.width + 0.5;
+      const v = data.base[i + 1] / data.height + 0.5;
+      const sway = Math.sin(time * 0.85 + data.phase + u * 2.6) * 0.006
+        + Math.sin(time * 1.7 + data.phase * 1.7 + u * 4.2) * 0.0025;
+      arr[i + 2] = data.base[i + 2] + sway * (1 - v * 0.72) * data.amp * 70;
+    }
+    pos.needsUpdate = true;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Window with sky, frame, sill, glass and layered curtains           */
+/* ------------------------------------------------------------------ */
+
+function createWindow(curtainMeshes) {
+  const group = new THREE.Group();
+  group.name = 'window';
+
+  const trimMat = standard(COLORS.trim, { roughness: 0.62 });
+  const brassMat = standard(0xc7a36b, { roughness: 0.34, metalness: 0.65 });
+
+  // The window now sits on the LEFT wall (world z = W.z0 .. W.z1).
+  const W = ROOM.window;
+  const zc = (W.z0 + W.z1) / 2;
+  const openW = W.z1 - W.z0;
+  const openH = W.y1 - W.y0;
+  const yc = (W.y0 + W.y1) / 2;
+  const innerX = ROOM.left;
+  const frameX = innerX - ROOM.wallThickness / 2;
+  const frameDepth = 0.2;
+
+  // Outer frame: top / bottom bar and two jambs (all in left-wall space).
+  const topBar = roundedBox(frameDepth, 0.09, openW + 0.2, 0.018, trimMat);
+  topBar.position.set(frameX, W.y1 - 0.01, zc);
+  group.add(topBar);
+
+  const bottomBar = roundedBox(frameDepth, 0.09, openW + 0.2, 0.018, trimMat);
+  bottomBar.position.set(frameX, W.y0 + 0.01, zc);
+  group.add(bottomBar);
+
+  const jambH = openH - 0.12;
+  for (const z of [W.z0 + 0.01, W.z1 - 0.01]) {
+    const jamb = roundedBox(frameDepth, jambH, 0.09, 0.018, trimMat);
+    jamb.position.set(frameX, yc, z);
+    group.add(jamb);
+  }
+
+  // Clean cross mullions, slightly proud of the frame on the room side.
+  const mullionX = frameX + 0.05;
+  const halfH = (jambH - 0.045) / 2;
+  const vTop = roundedBox(0.075, halfH, 0.046, 0.012, trimMat);
+  vTop.position.set(mullionX, yc + 0.0225 + halfH / 2, zc);
+  const vBottom = roundedBox(0.075, halfH, 0.046, 0.012, trimMat);
+  vBottom.position.set(mullionX, yc - 0.0225 - halfH / 2, zc);
+  const hBar = roundedBox(0.075, 0.046, openW - 0.1, 0.012, trimMat);
+  hBar.position.set(mullionX, yc, zc);
+  group.add(vTop, vBottom, hBar);
+
+  // Projecting sill — top sits just under the opening, projecting into the room.
+  const sill = roundedBox(0.24, 0.07, openW + 0.32, 0.022, standard(COLORS.trim, { roughness: 0.55 }));
+  sill.position.set(innerX + 0.02, W.y0 - 0.04, zc);
+  group.add(sill);
+  // Small support blocks under sill.
+  for (const z of [zc - 0.88, zc + 0.88]) {
+    const corbel = roundedBox(0.11, 0.1, 0.07, 0.018, trimMat);
+    corbel.position.set(innerX + 0.045, W.y0 - 0.125, z);
+    group.add(corbel);
+  }
+
+  // Daylight sky beyond the glass.
+  const skyTex = createSkyTexture();
+  skyTex.wrapS = THREE.ClampToEdgeWrapping;
+  skyTex.wrapT = THREE.ClampToEdgeWrapping;
+  const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, toneMapped: false });
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 3.25), skyMat);
+  sky.rotation.y = Math.PI / 2; // plane normal faces +X, into the room
+  sky.position.set(innerX - ROOM.wallThickness - 0.24, yc + 0.06, zc);
+  sky.name = 'windowSky';
+  group.add(sky);
+
+  // Backing panel on the exterior side of the sky (hidden to keep the cutaway airy).
+  const backing = box(0.04, 3.6, 3.6, standard(0xd8c8b8, { roughness: 1 }));
+  backing.position.set(innerX - ROOM.wallThickness - 0.42, yc + 0.04, zc);
+  backing.visible = false;
+  group.add(backing);
+
+  // Glass pane (single physical surface, kept away from mullions).
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcfe8ff,
+    transparent: true,
+    opacity: 0.2,
+    roughness: 0.04,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(openW - 0.1, openH - 0.13), glassMat);
+  glass.rotation.y = Math.PI / 2;
+  glass.position.set(innerX - 0.13, yc, zc);
+  glass.renderOrder = 1;
+  glass.castShadow = false;
+  group.add(glass);
+
+  // Sliding curtain rod running along the left wall (cylinder axis -> Z).
+  const rodX = innerX + 0.22;
+  const rod = cylinder(0.028, 0.028, 3.05, brassMat, 18);
+  rod.rotation.x = Math.PI / 2;
+  rod.position.set(rodX, 4.24, zc);
+  group.add(rod);
+  for (const z of [zc - 1.525, zc + 1.525]) {
+    const finial = sphere(0.058, brassMat, 18, 12);
+    finial.position.set(rodX, 4.24, z);
+    group.add(finial);
+  }
+  for (const z of [zc - 1.32, zc + 1.32]) {
+    const bracket = cylinder(0.018, 0.018, 0.22, brassMat, 12);
+    bracket.rotation.z = Math.PI / 2;
+    bracket.position.set(innerX + 0.11, 4.24, z);
+    group.add(bracket);
+  }
+
+  // Curtain panels.
+  const drapeMat = new THREE.MeshStandardMaterial({
+    color: 0x5f7387,
+    roughness: 1,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  });
+  const sheerMat = new THREE.MeshStandardMaterial({
+    color: 0xfff9ef,
+    roughness: 1,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const drapeY = 4.24 - 0.055 - 4.17 / 2;
+  const leftDrape = createCurtain({ width: 0.66, height: 4.17, pleats: 4, depth: 0.036, material: drapeMat });
+  leftDrape.rotation.y = Math.PI / 2;
+  leftDrape.position.set(innerX + 0.2, drapeY, zc - 1.16);
+  const rightDrape = createCurtain({ width: 0.66, height: 4.17, pleats: 4, depth: 0.036, material: drapeMat });
+  rightDrape.rotation.y = Math.PI / 2;
+  rightDrape.position.set(innerX + 0.2, drapeY, zc + 1.16);
+
+  const sheerY = 4.24 - 0.055 - 4.14 / 2;
+  const leftSheer = createCurtain({ width: 0.32, height: 4.14, pleats: 2, depth: 0.02, material: sheerMat, renderOrder: 2 });
+  leftSheer.rotation.y = Math.PI / 2;
+  leftSheer.position.set(innerX + 0.235, sheerY, zc - 0.73);
+  const rightSheer = createCurtain({ width: 0.32, height: 4.14, pleats: 2, depth: 0.02, material: sheerMat, renderOrder: 2 });
+  rightSheer.rotation.y = Math.PI / 2;
+  rightSheer.position.set(innerX + 0.235, sheerY, zc + 0.73);
+
+  group.add(leftDrape, rightDrape, leftSheer, rightSheer);
+  curtainMeshes.push(leftDrape, rightDrape, leftSheer, rightSheer);
+
+  // Curtain rings threaded onto the rod (already aligned with the Z axis).
+  const ringGeo = new THREE.TorusGeometry(0.052, 0.012, 8, 18);
+  const ringOffsets = [-1.43, -1.32, -1.21, -1.10, -0.99, -0.90, 0.90, 0.99, 1.10, 1.21, 1.32, 1.43];
+  for (const offset of ringOffsets) {
+    const ring = new THREE.Mesh(ringGeo, brassMat);
+    ring.position.set(rodX, 4.24, zc + offset);
+    group.add(ring);
+  }
+
+  applyShadows(group, true, true);
+  glass.castShadow = false;
+  glass.receiveShadow = false;
+  sky.castShadow = false;
+  sky.receiveShadow = false;
+  leftSheer.castShadow = false;
+  rightSheer.castShadow = false;
+  return group;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Wainscoting, battens, rails, baseboards                            */
+/* ------------------------------------------------------------------ */
+
+function createWallTrim() {
+  const group = new THREE.Group();
+  group.name = 'wallTrim';
+
+  const panelMat = standard(COLORS.wainscot, { roughness: 0.9 });
+  const battenMat = standard(0xd6d3d6, { roughness: 0.88 });
+  const railMat = standard(COLORS.trim, { roughness: 0.6 });
+  const baseMat = standard(COLORS.trim, { roughness: 0.58 });
+
+  const wainH = 1.2;
+  const panelT = 0.022;
+  const railH = 0.075;
+  const railY = wainH + railH / 2; // 1.2375, top = 1.275
+  const railT = 0.046;
+  const baseH = 0.22;
+  const baseT = 0.05;
+  const baseCapH = 0.036;
+  const baseCapT = 0.068;
+
+  // ---------------- Back wall ----------------
+  const backZ = ROOM.back; // -3
+  const backPanel = box(8.8, wainH, panelT, panelMat);
+  backPanel.position.set(0, wainH / 2, backZ + panelT / 2);
+  group.add(backPanel);
+
+  // Battens sit exactly on the panel front.
+  const battenT = 0.03;
+  const battenZ = backZ + panelT + battenT / 2;
+  for (let i = 0; i < 12; i++) {
+    const x = -4.04 + i * 0.72;
+    const batten = roundedBox(0.052, 1.12, battenT, 0.012, battenMat);
+    batten.position.set(x, 0.72, battenZ);
+    group.add(batten);
+  }
+
+  const backRail = roundedBox(8.8, railH, railT, 0.018, railMat);
+  backRail.position.set(0, railY, backZ + panelT + railT / 2);
+  group.add(backRail);
+
+  const backBase = roundedBox(8.8, baseH, baseT, 0.014, baseMat);
+  backBase.position.set(0, baseH / 2, backZ + panelT + baseT / 2);
+  group.add(backBase);
+  const backCap = roundedBox(8.8, baseCapH, baseCapT, 0.016, railMat);
+  backCap.position.set(0, baseH - baseCapH / 2 + 0.002, backZ + panelT + baseCapT / 2);
+  group.add(backCap);
+
+  // ---------------- Left wall ----------------
+  const leftX = ROOM.left; // -4.4
+  const leftStartZ = backZ + panelT; // butt against the back panel
+  const leftLen = ROOM.front - leftStartZ;
+  const leftCenterZ = (ROOM.front + leftStartZ) / 2;
+
+  const leftPanel = box(panelT, wainH, leftLen, panelMat);
+  leftPanel.position.set(leftX + panelT / 2, wainH / 2, leftCenterZ);
+  group.add(leftPanel);
+
+  const leftBattenX = leftX + panelT + battenT / 2;
+  const leftBattenPositions = [-2.7, -1.98, -1.26, -0.54, 0.18, 0.9, 1.62, 2.34];
+  for (const z of leftBattenPositions) {
+    const batten = roundedBox(battenT, 1.12, 0.052, 0.012, battenMat);
+    batten.position.set(leftBattenX, 0.72, z);
+    group.add(batten);
+  }
+
+  const leftRail = roundedBox(railT, railH, leftLen, 0.018, railMat);
+  leftRail.position.set(leftX + panelT + railT / 2, railY, leftCenterZ);
+  group.add(leftRail);
+
+  // Baseboards butt against the front plane of the back baseboard.
+  const leftBaseStart = backZ + panelT + baseCapT;
+  const leftBaseLen = ROOM.front - leftBaseStart;
+  const leftBaseCenter = (ROOM.front + leftBaseStart) / 2;
+  const leftBase = roundedBox(baseT, baseH, leftBaseLen, 0.014, baseMat);
+  leftBase.position.set(leftX + panelT + baseT / 2, baseH / 2, leftBaseCenter);
+  group.add(leftBase);
+  const leftCap = roundedBox(baseCapT, baseCapH, leftBaseLen, 0.016, railMat);
+  leftCap.position.set(leftX + panelT + baseCapT / 2, baseH - baseCapH / 2 + 0.002, leftBaseCenter);
+  group.add(leftCap);
+
+  return group;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Round rug                                                          */
+/* ------------------------------------------------------------------ */
+
+function createRug() {
+  const topTex = createRugTexture();
+  const edgeMat = standard(0x7e7d82, { roughness: 1 });
+  const topMat = standard(0xffffff, { map: topTex, roughness: 1 });
+  const bottomMat = standard(0x6c6b70, { roughness: 1 });
+
+  const rug = new THREE.Mesh(
+    new THREE.CylinderGeometry(RUG.radius, RUG.radius * 1.015, RUG.top - 0.002, 72, 1, false),
+    [edgeMat, topMat, bottomMat]
+  );
+  rug.position.set(RUG.x, (RUG.top - 0.002) / 2, RUG.z);
+  rug.receiveShadow = true;
+  rug.castShadow = false;
+  rug.name = 'rug';
+  return rug;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Framed prints                                                      */
+/* ------------------------------------------------------------------ */
+
+function createFrame(width, height, variant, frameColor = 0xb98b62) {
+  const group = new THREE.Group();
+  const depth = 0.06;
+  const frameMat = standard(frameColor, { roughness: 0.55 });
+  const slab = roundedBox(width + 0.11, height + 0.11, depth, 0.028, frameMat);
+  slab.position.z = depth / 2;
+  group.add(slab);
+
+  const artTex = createArtTexture(variant);
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.82, metalness: 0 })
+  );
+  art.position.z = depth + 0.002;
+  group.add(art);
+  applyShadows(group, true, true);
+  return group;
+}
+
+function createWallArt() {
+  const group = new THREE.Group();
+  group.name = 'wallArt';
+
+  // Back wall gallery, above the bed.
+  const rightFrameA = createFrame(0.66, 0.84, 0, 0xb98b62);
+  rightFrameA.position.set(2.72, 3.72, ROOM.back);
+  group.add(rightFrameA);
+
+  const rightFrameB = createFrame(0.5, 0.64, 2, 0xe9e0d4);
+  rightFrameB.position.set(3.5, 3.56, ROOM.back);
+  group.add(rightFrameB);
+
+  // Left wall gallery, towards the open front (clear of the curtains).
+  const leftFrameA = createFrame(0.7, 0.88, 1, 0xe9e0d4);
+  leftFrameA.rotation.y = Math.PI / 2;
+  leftFrameA.position.set(ROOM.left, 3.42, 1.62);
+  group.add(leftFrameA);
+
+  const leftFrameB = createFrame(0.54, 0.68, 0, 0xb98b62);
+  leftFrameB.rotation.y = Math.PI / 2;
+  leftFrameB.position.set(ROOM.left, 3.6, 2.52);
+  group.add(leftFrameB);
+
+  return group;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Potted plant                                                       */
+/* ------------------------------------------------------------------ */
+
+function createLeafGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.24, 0.16, 0.25, 0.56, 0, 0.86);
+  shape.bezierCurveTo(-0.25, 0.56, -0.24, 0.16, 0, 0);
+  const geo = new THREE.ShapeGeometry(shape, 20);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    pos.setZ(i, 0.09 * Math.sin(clamp(y / 0.86, 0, 1) * Math.PI) - Math.abs(x) * 0.12);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createPlant() {
+  const group = new THREE.Group();
+  group.name = 'plant';
+  group.position.set(-3.72, 0, 2.38);
+
+  // Ceramic pot (lathed silhouette, bottom exactly at y = 0).
+  const potProfile = [
+    new THREE.Vector2(0.23, 0.0),
+    new THREE.Vector2(0.265, 0.035),
+    new THREE.Vector2(0.34, 0.42),
+    new THREE.Vector2(0.378, 0.5),
+    new THREE.Vector2(0.385, 0.57),
+    new THREE.Vector2(0.345, 0.57),
+    new THREE.Vector2(0.325, 0.47),
+    new THREE.Vector2(0.0, 0.47),
+  ];
+  const potMat = standard(0xdca083, { roughness: 0.72, side: THREE.DoubleSide });
+  const pot = new THREE.Mesh(new THREE.LatheGeometry(potProfile, 36), potMat);
+  group.add(pot);
+
+  // Subtle cream band.
+  const band = cylinder(0.382, 0.386, 0.06, standard(0xf5ece1, { roughness: 0.7 }), 36);
+  band.position.y = 0.53;
+  group.add(band);
+
+  // Soil.
+  const soil = cylinder(0.325, 0.325, 0.035, standard(0x4d382b, { roughness: 1 }), 32);
+  soil.position.y = 0.478;
+  group.add(soil);
+
+  const leafMats = [
+    standard(0x6f927c, { roughness: 0.72, side: THREE.DoubleSide }),
+    standard(0x86a88f, { roughness: 0.76, side: THREE.DoubleSide }),
+    standard(0x5d806d, { roughness: 0.74, side: THREE.DoubleSide }),
+  ];
+  const stemMat = standard(0x58745d, { roughness: 0.85 });
+  const leafGeo = createLeafGeometry();
+
+  const leaves = [
+    { az: 0.25, tilt: 0.72, len: 0.72, h: 2.32, r: 0.36, mat: 0 },
+    { az: 1.35, tilt: 0.9, len: 0.66, h: 1.94, r: 0.32, mat: 1 },
+    { az: 2.5, tilt: 0.62, len: 0.7, h: 2.18, r: 0.34, mat: 2 },
+    { az: 3.55, tilt: 0.95, len: 0.62, h: 1.72, r: 0.3, mat: 0 },
+    { az: 4.55, tilt: 0.78, len: 0.68, h: 2.02, r: 0.33, mat: 1 },
+    { az: 5.5, tilt: 1.0, len: 0.58, h: 1.55, r: 0.28, mat: 2 },
+    { az: 3.0, tilt: 0.36, len: 0.54, h: 1.3, r: 0.2, mat: 1 },
+    { az: 0.8, tilt: 0.42, len: 0.48, h: 1.12, r: 0.2, mat: 2 },
+  ];
+
+  leaves.forEach((leaf, i) => {
+    const base = new THREE.Vector3(0.02 * Math.cos(i * 1.7), 0.49, 0.02 * Math.sin(i * 1.7));
+    const end = new THREE.Vector3(
+      Math.cos(leaf.az) * leaf.r,
+      leaf.h,
+      Math.sin(leaf.az) * leaf.r
+    );
+    const mid = new THREE.Vector3(
+      Math.cos(leaf.az) * leaf.r * 0.35,
+      lerpSimple(0.5, leaf.h, 0.55),
+      Math.sin(leaf.az) * leaf.r * 0.35
+    );
+    const curve = new THREE.CatmullRomCurve3([base, mid, end]);
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.017, 7, false), stemMat);
+    group.add(stem);
+
+    const leafGroup = new THREE.Group();
+    leafGroup.position.copy(end);
+    leafGroup.rotation.y = -leaf.az + Math.PI / 2;
+    leafGroup.rotation.x = leaf.tilt;
+    leafGroup.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.1;
+    const blade = new THREE.Mesh(leafGeo, leafMats[leaf.mat]);
+    blade.scale.setScalar(leaf.len);
+    leafGroup.add(blade);
+    // Midrib.
+    const rib = cylinder(0.007, 0.009, leaf.len * 0.68, standard(0x9ab8a0, { roughness: 0.8 }), 6);
+    rib.position.set(0, leaf.len * 0.36, 0.022);
+    leafGroup.add(rib);
+    group.add(leafGroup);
+  });
+
+  applyShadows(group, true, true);
+  return group;
+}
+
+function lerpSimple(a, b, t) {
+  return a + (b - a) * t;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Room factory                                                       */
+/* ------------------------------------------------------------------ */
+
+export function createRoom() {
+  const group = new THREE.Group();
+  group.name = 'room';
+  const curtainMeshes = [];
+
+  /* ---- Floor slab (top surface is y = 0) ---- */
+  const floorW = ROOM.right - (ROOM.left - ROOM.wallThickness);
+  const floorD = ROOM.front - (ROOM.back - ROOM.wallThickness);
+  const floorCX = (ROOM.right + ROOM.left - ROOM.wallThickness) / 2;
+  const floorCZ = (ROOM.front + ROOM.back - ROOM.wallThickness) / 2;
+
+  const woodTex = createWoodTexture();
+  const woodMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    roughness: 0.72,
+    metalness: 0,
+  });
+  const edgeMat = standard(COLORS.floorEdge, { roughness: 0.82 });
+  const floorGeo = new THREE.BoxGeometry(floorW, ROOM.floorThickness, floorD);
+  const floor = new THREE.Mesh(floorGeo, [edgeMat, edgeMat, woodMat, edgeMat, edgeMat, edgeMat]);
+  floor.position.set(floorCX, -ROOM.floorThickness / 2, floorCZ);
+  floor.receiveShadow = true;
+  floor.castShadow = true;
+  floor.name = 'floor';
+  group.add(floor);
+
+  // Thin darker plinth line under the slab for a crisp diorama edge.
+  const plinth = box(floorW + 0.04, 0.06, floorD + 0.04, standard(0x4f382b, { roughness: 0.85 }));
+  plinth.position.set(floorCX, -ROOM.floorThickness - 0.03, floorCZ);
+  plinth.receiveShadow = true;
+  group.add(plinth);
+
+  /* ---- Walls (gray wallpaper) ---- */
+  const wallTex = createWallpaperTexture();
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: wallTex,
+    color: 0xffffff,
+    roughness: 0.96,
+    metalness: 0,
+  });
+  const wallH = ROOM.height;
+  const T = ROOM.wallThickness;
+  const wallZ = ROOM.back - T / 2;
+  const W = ROOM.window;
+  const xOuterLeft = ROOM.left - T;
+  const xOuterRight = ROOM.right;
+
+  // Back wall is a full, unbroken sheet of wallpaper above the desk and bed.
+  const backWall = box(xOuterRight - xOuterLeft, wallH, T, wallMat);
+  backWall.position.set((xOuterRight + xOuterLeft) / 2, wallH / 2, wallZ);
+  group.add(backWall);
+
+  // Left wall pieces framing the real window opening (world z = W.z0 .. W.z1).
+  const leftBackLen = W.z0 - ROOM.back;
+  const leftBack = box(T, wallH, leftBackLen, wallMat);
+  leftBack.position.set(ROOM.left - T / 2, wallH / 2, ROOM.back + leftBackLen / 2);
+
+  const leftFrontLen = ROOM.front - W.z1;
+  const leftFront = box(T, wallH, leftFrontLen, wallMat);
+  leftFront.position.set(ROOM.left - T / 2, wallH / 2, W.z1 + leftFrontLen / 2);
+
+  const leftUnder = box(T, W.y0, W.z1 - W.z0, wallMat);
+  leftUnder.position.set(ROOM.left - T / 2, W.y0 / 2, (W.z0 + W.z1) / 2);
+
+  const leftOver = box(T, wallH - W.y1, W.z1 - W.z0, wallMat);
+  leftOver.position.set(ROOM.left - T / 2, (wallH + W.y1) / 2, (W.z0 + W.z1) / 2);
+  group.add(leftBack, leftFront, leftUnder, leftOver);
+
+  // Soft cutaway caps on top of the walls.
+  const capMat = standard(COLORS.trim, { roughness: 0.7 });
+  const backCap = box(xOuterRight - xOuterLeft + 0.04, 0.055, T + 0.04, capMat);
+  backCap.position.set((xOuterRight + xOuterLeft) / 2, wallH + 0.0275, wallZ);
+  // Left cap butts against the back cap at z = ROOM.back + 0.02 (no overlapping boxes).
+  const leftCapStart = ROOM.back + 0.02;
+  const leftCapEnd = ROOM.front + 0.02;
+  const leftCap = box(T + 0.04, 0.055, leftCapEnd - leftCapStart, capMat);
+  leftCap.position.set(ROOM.left - T / 2, wallH + 0.0275, (leftCapStart + leftCapEnd) / 2);
+  group.add(backCap, leftCap);
+
+  /* ---- Window ---- */
+  const windowGroup = createWindow(curtainMeshes);
+  group.add(windowGroup);
+
+  /* ---- Wainscot, rails, baseboards ---- */
+  group.add(createWallTrim());
+
+  /* ---- Rug ---- */
+  group.add(createRug());
+
+  /* ---- Wall art & plant ---- */
+  group.add(createWallArt());
+  group.add(createPlant());
+
+  // Walls/floor shadows.
+  applyShadows(group, true, true);
+  floor.castShadow = false;
+  backCap.castShadow = false;
+  leftCap.castShadow = false;
+
+  return {
+    group,
+    floor,
+    window: windowGroup,
+    update(time) {
+      updateCurtains(curtainMeshes, time);
+    },
+  };
+}
