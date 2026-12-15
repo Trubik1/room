@@ -27,6 +27,7 @@
       width: 100%;
       height: 100%;
       background: #eadccf;
+      overscroll-behavior: none;
     }
 
     body {
@@ -36,7 +37,9 @@
       background:
         radial-gradient(125% 120% at 52% 28%, #fbf5ed 0%, #efe3d7 42%, #dcc9b9 78%, #cdb6a5 100%);
       -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
       user-select: none;
+      -webkit-user-select: none;
     }
 
     #scene {
@@ -56,8 +59,8 @@
 
     .brand {
       position: fixed;
-      top: 22px;
-      left: 26px;
+      top: calc(22px + env(safe-area-inset-top, 0px));
+      left: calc(26px + env(safe-area-inset-left, 0px));
       z-index: 3;
       pointer-events: none;
       display: flex;
@@ -115,8 +118,8 @@
 
     .hint {
       position: fixed;
-      left: 26px;
-      bottom: 24px;
+      left: calc(26px + env(safe-area-inset-left, 0px));
+      bottom: calc(24px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
       display: inline-flex;
       align-items: center;
@@ -154,6 +157,27 @@
       color: #4a3b32;
     }
 
+    .hint-set {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      white-space: nowrap;
+    }
+
+    .hint-touch {
+      display: none;
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .hint-mouse {
+        display: none;
+      }
+
+      .hint-touch {
+        display: inline-flex;
+      }
+    }
+
     .hint-sep {
       width: 3px;
       height: 3px;
@@ -163,8 +187,8 @@
 
     .credit {
       position: fixed;
-      right: 26px;
-      bottom: 26px;
+      right: calc(26px + env(safe-area-inset-right, 0px));
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
       z-index: 3;
       font-size: 11.5px;
       letter-spacing: 0.06em;
@@ -273,8 +297,34 @@
 
     @media (max-width: 640px) {
       .brand {
-        top: 16px;
-        left: 16px;
+        top: calc(16px + env(safe-area-inset-top, 0px));
+        left: calc(16px + env(safe-area-inset-left, 0px));
+        gap: 10px;
+      }
+
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 10px;
+      }
+
+      .brand-mark::before {
+        width: 8px;
+        height: 8px;
+        top: 7px;
+        left: 7px;
+      }
+
+      .brand-mark::after {
+        width: 8px;
+        height: 8px;
+        bottom: 7px;
+        right: 7px;
+      }
+
+      .brand-text strong {
+        font-size: 12.5px;
+        letter-spacing: 0.12em;
       }
 
       .brand-text span {
@@ -282,14 +332,34 @@
       }
 
       .hint {
-        left: 16px;
-        bottom: 16px;
+        left: calc(16px + env(safe-area-inset-left, 0px));
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
         font-size: 11.5px;
         padding: 9px 13px 9px 11px;
       }
 
       .credit {
         display: none;
+      }
+    }
+
+    /* Phones held sideways: keep the overlays compact so the room stays the hero. */
+    @media (max-height: 520px) {
+      .brand {
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        left: calc(12px + env(safe-area-inset-left, 0px));
+      }
+
+      .brand-text span,
+      .credit {
+        display: none;
+      }
+
+      .hint {
+        left: calc(12px + env(safe-area-inset-left, 0px));
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        padding: 7px 11px 7px 9px;
+        font-size: 11px;
       }
     }
 
@@ -323,9 +393,16 @@
 
   <div class="hint" id="hint" aria-hidden="true">
     <span class="hint-dot"></span>
-    <span><kbd>Тяните</kbd> — вращать</span>
-    <span class="hint-sep"></span>
-    <span><kbd>Колесо</kbd> — приблизить</span>
+    <span class="hint-set hint-mouse">
+      <span><kbd>Тяните</kbd> — вращать</span>
+      <span class="hint-sep"></span>
+      <span><kbd>Колесо</kbd> — приблизить</span>
+    </span>
+    <span class="hint-set hint-touch">
+      <span><kbd>Тяните</kbd> — вращать</span>
+      <span class="hint-sep"></span>
+      <span><kbd>Щипок</kbd> — приблизить</span>
+    </span>
   </div>
 
   <div class="credit" aria-hidden="true">corner desk · kitty · coffee · cat · bed</div>
