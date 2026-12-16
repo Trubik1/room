@@ -13,41 +13,38 @@ export const ROOM = {
   height: 5.2,
   wallThickness: 0.22,
   floorThickness: 0.28,
-  // Window on the left wall, spanning world z = z0 .. z1.
-  window: { z0: -1.42, z1: 0.52, y0: 1.36, y1: 4.02 },
+  // Window on the BACK wall, spanning world x = x0 .. x1.
+  window: { x0: -2.02, x1: -0.12, y0: 1.40, y1: 4.02 },
 };
 
-// Gray rug in the open part of the room — deliberately not under the chair.
-export const RUG = { x: -0.28, z: 0.94, radius: 1.54, top: 0.026 };
+// Gray rug in the open middle of the room, deliberately not under the chair.
+export const RUG = { x: 0.86, z: 1.02, radius: 1.42, top: 0.026 };
 
-// L-shaped corner desk: main wing along the back wall + return wing along the left wall.
+// L-shaped corner desk at the BACK-RIGHT corner: main run along the back wall,
+// return run along the right wall.
 export const DESK = {
-  left: -4.30,
-  right: 0.85,
-  front: -2.10,
-  back: -2.86,
-  wingRight: -3.12,
-  wingFront: -1.54,
+  left: 0.46,
+  right: 4.16,
+  front: -1.85,
+  back: -2.88,
+  innerX: 3.12,
+  frontReturn: 0.28,
   topY: 1.54,
   thickness: 0.11,
   get width() { return this.right - this.left; },
   get depth() { return this.front - this.back; },
   get centerX() { return (this.left + this.right) / 2; },
   get centerZ() { return (this.back + this.front) / 2; },
-  get wingWidth() { return this.wingRight - this.left; },
-  get wingDepth() { return this.wingFront - this.back; },
-  get wingCenterX() { return (this.left + this.wingRight) / 2; },
-  get wingCenterZ() { return (this.back + this.wingFront) / 2; },
 };
 
 export const CHAIR = {
-  x: -1.55,
-  z: -1.62,
+  x: 1.86,
+  z: -1.20,
   seatTopY: 1.18,
   baseY: 0.0,
 };
 
-export const MUG_HOME = new THREE.Vector3(-0.62, DESK.topY + 0.002, -2.42);
+export const MUG_HOME = new THREE.Vector3(2.86, DESK.topY + 0.002, -2.27);
 
 /** Mug measurements shared by the setup and the character animation. */
 export const MUG = {
@@ -58,25 +55,25 @@ export const MUG = {
   sipTilt: 0.5,
 };
 
-export const KEYBOARD = { x: -1.56, z: -2.31 };
-export const MOUSE = { x: -0.97, z: -2.30 };
-// The cat keeps the character company from the free left return of the corner desk.
-export const CAT_HOME = { x: -3.72, z: -1.88, yaw: 0.58 };
+export const KEYBOARD = { x: 1.80, z: -2.20 };
+export const MOUSE = { x: 2.46, z: -2.15 };
+// The cat sits on the free left front corner of the L-desk, watching the room.
+export const CAT_HOME = { x: 0.74, z: -2.06, yaw: 0.34 };
 
 export const MAT = {
-  x: -1.46,
-  z: -2.33,
-  width: 1.32,
-  depth: 0.42,
+  x: 1.88,
+  z: -2.16,
+  width: 1.42,
+  depth: 0.56,
   thickness: 0.012,
 };
 
-// Double bed along the right side of the room, head against the back wall.
+// Double bed along the left side of the room, head against the back wall.
 export const BED = {
-  x: 3.22,
-  width: 2.10,
-  headZ: -2.74,
-  footZ: 0.64,
+  x: -3.47,
+  width: 1.66,
+  headZ: -2.72,
+  footZ: 0.62,
   mattressTop: 0.64,
 };
 

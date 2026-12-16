@@ -5,11 +5,11 @@ import {
 
 /** Where the tower sits on the desktop and which way its glass faces. */
 export const TOWER_INFO = {
-  x: 0.40,
+  x: 3.62,
   y: DESK.topY,
-  z: -2.49,
-  rotationY: 0.12,
-  scale: 0.86,
+  z: -2.33,
+  rotationY: -0.55,
+  scale: 0.88,
 };
 
 const SHROUD_TOP = 0.315;

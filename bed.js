@@ -16,17 +16,17 @@ export function createBed() {
   const length = BED.footZ - BED.headZ;
   const centerZ = (BED.headZ + BED.footZ) / 2;
 
-  const baseMat = standard(0xcfc6bc, { roughness: 0.9 });
-  const legMat = standard(0x4b3a30, { roughness: 0.72 });
-  const mattressMat = standard(0xf6f1e8, { roughness: 0.92 });
-  const headMat = standard(0x6f8191, { roughness: 0.92 });
-  const channelMat = standard(0x7d90a0, { roughness: 0.92 });
-  const duvetMat = standard(0xf4efe7, { roughness: 0.94 });
-  const foldMat = standard(0xfbf8f2, { roughness: 0.94 });
-  const pillowMat = standard(0xfbf7f0, { roughness: 0.92 });
-  const accentPillowMat = standard(0xd28f79, { roughness: 0.9 });
-  const throwMat = standard(0x829b93, { roughness: 0.95 });
-  const stripeMat = standard(0xefe8dc, { roughness: 0.94 });
+  const baseMat = standard(0x6c6b72, { roughness: 0.92 });
+  const legMat = standard(0x3d3430, { roughness: 0.72 });
+  const mattressMat = standard(0xeeeae6, { roughness: 0.92 });
+  const headMat = standard(0x7d7c84, { roughness: 0.92 });
+  const channelMat = standard(0x8b8a92, { roughness: 0.92 });
+  const duvetMat = standard(0xc9c7ca, { roughness: 0.95 });
+  const foldMat = standard(0xdedcde, { roughness: 0.95 });
+  const pillowMat = standard(0xf2efec, { roughness: 0.92 });
+  const accentPillowMat = standard(0xd7a58c, { roughness: 0.9 });
+  const throwMat = standard(0x828890, { roughness: 0.95 });
+  const stripeMat = standard(0xe9e5df, { roughness: 0.94 });
 
   /* ---- Short dark wooden feet ---- */
   const legPositions = [
@@ -47,15 +47,15 @@ export function createBed() {
   group.add(base);
 
   /* ---- Headboard with padded vertical channels ---- */
-  const headZ = BED.headZ - 0.13;
-  const headboard = roundedBox(BED.width + 0.08, 1.66, 0.18, 0.08, headMat, 6);
-  headboard.position.set(cx, 0.83, headZ);
+  const headZ = BED.headZ - 0.09;
+  const headboard = roundedBox(BED.width + 0.06, 1.55, 0.18, 0.08, headMat, 6);
+  headboard.position.set(cx, 0.775, headZ);
   group.add(headboard);
 
-  const channelCount = 5;
-  const channelStep = 0.4;
+  const channelCount = 4;
+  const channelStep = 0.33;
   for (let i = 0; i < channelCount; i++) {
-    const channel = roundedBox(0.36, 1.36, 0.075, 0.075, channelMat, 6);
+    const channel = roundedBox(0.29, 1.26, 0.075, 0.07, channelMat, 6);
     channel.position.set(
       cx + (i - (channelCount - 1) / 2) * channelStep,
       0.92,

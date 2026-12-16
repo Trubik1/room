@@ -400,7 +400,9 @@ function createLeafGeometry() {
 function createPlant() {
   const group = new THREE.Group();
   group.name = 'plant';
-  group.position.set(-3.72, 0, 2.38);
+  // Tall corner plant beside the desk return at the right wall.
+  group.position.set(3.62, 0, 1.62);
+  group.scale.setScalar(1.12);
 
   // Ceramic pot (lathed silhouette, bottom exactly at y = 0).
   const potProfile = [
@@ -489,7 +491,7 @@ function lerpSimple(a, b, t) {
 /*  Room factory                                                       */
 /* ------------------------------------------------------------------ */
 
-export function createRoom() {
+function createLegacyRoom() {
   const group = new THREE.Group();
   group.name = 'room';
   const curtainMeshes = [];
@@ -587,6 +589,214 @@ export function createRoom() {
   floor.castShadow = false;
   backCap.castShadow = false;
   leftCap.castShadow = false;
+
+  return {
+    group,
+    floor,
+    window: windowGroup,
+    update(time) {
+      updateCurtains(curtainMeshes, time);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/*  New layout: back + right cutaway walls, back window, gallery, bed  */
+/* ------------------------------------------------------------------ */
+
+function createGallery() {
+  const g = new THREE.Group();
+  g.name = 'gallery';
+  const add = (w, h, v, col, x, y, z, ry = 0) => {
+    const f = createFrame(w, h, v, col);
+    f.position.set(x, y, z);
+    f.rotation.y = ry;
+    g.add(f);
+  };
+  // Back wall gallery above the desk.
+  add(0.58, 0.76, 1, 0xe9e0d4, 1.42, 4.08, ROOM.back);
+  add(0.92, 0.66, 0, 0xb98b62, 2.34, 4.02, ROOM.back);
+  add(0.52, 0.68, 2, 0xe9e0d4, 3.18, 4.06, ROOM.back);
+  // Right wall gallery above the desk return.
+  add(0.74, 0.94, 0, 0xb98b62, ROOM.right, 3.78, -0.62, -Math.PI / 2);
+  add(0.56, 0.72, 2, 0xe9e0d4, ROOM.right, 3.62, 0.42, -Math.PI / 2);
+  return g;
+}
+
+function createBaseboards() {
+  const g = new THREE.Group();
+  const m = standard(COLORS.trim, { roughness: 0.58 });
+  const back = roundedBox(ROOM.right - ROOM.left, 0.2, 0.045, 0.012, m);
+  back.position.set((ROOM.left + ROOM.right) / 2, 0.1, ROOM.back + 0.0225);
+  const right = roundedBox(0.045, 0.2, ROOM.front - ROOM.back, 0.012, m);
+  right.position.set(ROOM.right - 0.0225, 0.1, (ROOM.front + ROOM.back) / 2);
+  g.add(back, right);
+  return g;
+}
+
+function createBackWindow(curtainMeshes) {
+  const g = new THREE.Group();
+  const trimMat = standard(COLORS.trim, { roughness: 0.62 });
+  const brassMat = standard(0xc7a36b, { roughness: 0.34, metalness: 0.65 });
+  const W = ROOM.window;
+  const xc = (W.x0 + W.x1) / 2;
+  const openW = W.x1 - W.x0;
+  const openH = W.y1 - W.y0;
+  const yc = (W.y0 + W.y1) / 2;
+  const innerZ = ROOM.back;
+  const frameZ = innerZ - ROOM.wallThickness / 2;
+  const frameD = 0.2;
+  const top = roundedBox(openW + 0.2, 0.09, frameD, 0.018, trimMat);
+  top.position.set(xc, W.y1 - 0.01, frameZ);
+  const bottom = roundedBox(openW + 0.2, 0.09, frameD, 0.018, trimMat);
+  bottom.position.set(xc, W.y0 + 0.01, frameZ);
+  g.add(top, bottom);
+  const jambH = openH - 0.12;
+  for (const x of [W.x0 + 0.01, W.x1 - 0.01]) {
+    const j = roundedBox(0.09, jambH, frameD, 0.018, trimMat);
+    j.position.set(x, yc, frameZ);
+    g.add(j);
+  }
+  const mulZ = frameZ + 0.05;
+  const halfH = (jambH - 0.045) / 2;
+  const vTop = roundedBox(0.046, halfH, 0.075, 0.012, trimMat);
+  vTop.position.set(xc, yc + 0.0225 + halfH / 2, mulZ);
+  const vBot = roundedBox(0.046, halfH, 0.075, 0.012, trimMat);
+  vBot.position.set(xc, yc - 0.0225 - halfH / 2, mulZ);
+  const hBar = roundedBox(openW - 0.1, 0.046, 0.075, 0.012, trimMat);
+  hBar.position.set(xc, yc, mulZ);
+  g.add(vTop, vBot, hBar);
+  const sill = roundedBox(openW + 0.32, 0.07, 0.24, 0.022, standard(COLORS.trim, { roughness: 0.55 }));
+  sill.position.set(xc, W.y0 - 0.04, innerZ + 0.07);
+  g.add(sill);
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.25), new THREE.MeshBasicMaterial({ map: createSkyTexture(), toneMapped: false }));
+  sky.position.set(xc, yc + 0.06, innerZ - ROOM.wallThickness - 0.24);
+  g.add(sky);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(openW - 0.1, openH - 0.13), new THREE.MeshPhysicalMaterial({
+    color: 0xcfe8ff, transparent: true, opacity: 0.18, roughness: 0.04, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  glass.position.set(xc, yc, innerZ - 0.13);
+  glass.renderOrder = 1;
+  g.add(glass);
+  const rodX = 3.1;
+  const rodZ = innerZ + 0.2;
+  const rod = cylinder(0.028, 0.028, rodX, brassMat, 18);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(xc, 4.24, rodZ);
+  g.add(rod);
+  for (const x of [xc - rodX / 2, xc + rodX / 2]) {
+    const f = sphere(0.058, brassMat, 18, 12);
+    f.position.set(x, 4.24, rodZ);
+    g.add(f);
+  }
+  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x6f7279, roughness: 1, side: THREE.DoubleSide });
+  const sheerMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  const drapeY = 4.24 - 0.055 - 4.17 / 2;
+  const sheerY = 4.24 - 0.055 - 4.14 / 2;
+  const curtains = [];
+  for (const sx of [-1, 1]) {
+    const d = createCurtain({ width: 0.62, height: 4.17, pleats: 4, depth: 0.036, material: drapeMat });
+    d.position.set(xc + sx * 0.90, drapeY, rodZ - 0.02);
+    const sh = createCurtain({ width: 0.26, height: 4.14, pleats: 2, depth: 0.02, material: sheerMat, renderOrder: 2 });
+    sh.position.set(xc + sx * 0.66, sheerY, rodZ + 0.015);
+    sh.castShadow = false;
+    g.add(d, sh);
+    curtains.push(d, sh);
+  }
+  curtainMeshes.push(...curtains);
+  const ringGeo = new THREE.TorusGeometry(0.052, 0.012, 8, 18);
+  for (const sx of [-1, 1]) for (const off of [0.88, 0.98, 1.08, 1.18, 1.28, 1.38]) {
+    const r = new THREE.Mesh(ringGeo, brassMat);
+    r.position.set(xc + sx * off, 4.24, rodZ);
+    g.add(r);
+  }
+  applyShadows(g, true, true);
+  sky.castShadow = false; sky.receiveShadow = false; glass.castShadow = false; glass.receiveShadow = false;
+  return g;
+}
+
+export function createRoom() {
+  const group = new THREE.Group();
+  group.name = 'room';
+  const curtainMeshes = [];
+  const T = ROOM.wallThickness;
+  const H = ROOM.height;
+  const W = ROOM.window;
+  const wallZ = ROOM.back - T / 2;
+  const fw = ROOM.right + T - ROOM.left;
+  const fd = ROOM.front - (ROOM.back - T);
+  const fcx = (ROOM.right + T + ROOM.left) / 2;
+  const fcz = (ROOM.front + ROOM.back - T) / 2;
+  const woodMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.72 });
+  const edgeMat = standard(COLORS.floorEdge, { roughness: 0.82 });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(fw, ROOM.floorThickness, fd), [edgeMat, edgeMat, woodMat, edgeMat, edgeMat, edgeMat]);
+  floor.position.set(fcx, -ROOM.floorThickness / 2, fcz);
+  floor.receiveShadow = true;
+  group.add(floor);
+  const plinth = box(fw + 0.04, 0.06, fd + 0.04, standard(0x4f382b, { roughness: 0.85 }));
+  plinth.position.set(fcx, -ROOM.floorThickness - 0.03, fcz);
+  group.add(plinth);
+
+  // Walls: gray wallpaper back wall (right end runs behind the right wall)
+  // and right wall, left side open to the camera for a cutaway read.
+  const wallTex = createWallpaperTexture();
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, color: 0xffffff, roughness: 0.96, metalness: 0 });
+  const backStart = ROOM.left;
+  const backEnd = ROOM.right + T;
+  const backLen = backEnd - backStart;
+  const backCX = (backStart + backEnd) / 2;
+  const xc = (W.x0 + W.x1) / 2;
+  const winW = W.x1 - W.x0;
+
+  const backLeftLen = W.x0 - backStart;
+  const backLeft = box(backLeftLen, H, T, wallMat);
+  backLeft.position.set(backStart + backLeftLen / 2, H / 2, wallZ);
+
+  const backRightLen = backEnd - W.x1;
+  const backRight = box(backRightLen, H, T, wallMat);
+  backRight.position.set(W.x1 + backRightLen / 2, H / 2, wallZ);
+
+  const backUnder = box(winW, W.y0, T, wallMat);
+  backUnder.position.set(xc, W.y0 / 2, wallZ);
+
+  const backOver = box(winW, H - W.y1, T, wallMat);
+  backOver.position.set(xc, (H + W.y1) / 2, wallZ);
+  group.add(backLeft, backRight, backUnder, backOver);
+
+  const rightLen = ROOM.front - ROOM.back;
+  const rightCX = ROOM.right + T / 2;
+  const rightCZ = (ROOM.front + ROOM.back) / 2;
+  const rightWall = box(T, H, rightLen, wallMat);
+  rightWall.position.set(rightCX, H / 2, rightCZ);
+  group.add(rightWall);
+
+  // Soft cutaway caps along the top of both walls.
+  const capMat = standard(COLORS.trim, { roughness: 0.7 });
+  const backCap = box(backLen + 0.04, 0.055, T + 0.04, capMat);
+  backCap.position.set(backCX, H + 0.0275, wallZ);
+  const rightCapStart = ROOM.back + 0.02;
+  const rightCapEnd = ROOM.front + 0.02;
+  const rightCap = box(T + 0.04, 0.055, rightCapEnd - rightCapStart, capMat);
+  rightCap.position.set(rightCX, H + 0.0275, (rightCapStart + rightCapEnd) / 2);
+  group.add(backCap, rightCap);
+
+  // Window, curtains, baseboards, gallery, rug, corner plant.
+  const windowGroup = createBackWindow(curtainMeshes);
+  group.add(windowGroup);
+  group.add(createBaseboards());
+  const gallery = createGallery();
+  group.add(gallery);
+  const rug = createRug();
+  group.add(rug);
+  const plant = createPlant();
+  group.add(plant);
+
+  applyShadows(group, true, true);
+  floor.castShadow = false;
+  plinth.castShadow = false;
+  backCap.castShadow = false;
+  rightCap.castShadow = false;
+  floor.name = 'floor';
 
   return {
     group,

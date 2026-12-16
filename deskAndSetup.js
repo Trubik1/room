@@ -21,34 +21,36 @@ function createDesk() {
   const blackMat = standard(0x25272c, { roughness: 0.5, metalness: 0.35 });
   const brassMat = standard(0xc7a36b, { roughness: 0.34, metalness: 0.6 });
 
-  const topY = DESK.topY - DESK.thickness / 2; // centre height of both desktop slabs
-  const legTop = DESK.topY - DESK.thickness;   // 1.43 — exactly the tops' underside
+  const legTop = DESK.topY - DESK.thickness; // 1.43 — underside of the top
 
-  // L-shaped tabletop. Main wing runs along the back wall, the return wing runs
-  // along the left wall. The return butts against the main wing so the two top
-  // faces never overlap or z-fight.
-  const mainTop = roundedBox(DESK.width, DESK.thickness, DESK.depth, 0.042, topMat, 6);
-  mainTop.position.set(DESK.centerX, topY, DESK.centerZ);
-  group.add(mainTop);
+  // One continuous beveled L-shaped top wrapping the back-right corner.
+  const s = new THREE.Shape();
+  s.moveTo(DESK.left, -DESK.back);
+  s.lineTo(DESK.right, -DESK.back);
+  s.lineTo(DESK.right, -DESK.frontReturn);
+  s.lineTo(DESK.innerX, -DESK.frontReturn);
+  s.lineTo(DESK.innerX, -DESK.front);
+  s.lineTo(DESK.left, -DESK.front);
+  s.closePath();
+  const depth = 0.06;
+  const bevel = 0.025;
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 4, steps: 1,
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  const top = new THREE.Mesh(geo, topMat);
+  top.position.y = DESK.topY - depth - bevel;
+  top.castShadow = true;
+  top.receiveShadow = true;
+  group.add(top);
 
-  const wingDepth = DESK.wingFront - DESK.front; // 0.56
-  const wingCenterZ = (DESK.front + DESK.wingFront) / 2;
-  const wingTop = roundedBox(DESK.wingWidth, DESK.thickness, wingDepth, 0.042, topMat, 6);
-  wingTop.position.set(DESK.wingCenterX, topY, wingCenterZ);
-  group.add(wingTop);
-
-  // Thin seam cover under the joint so the butt line reads as one continuous top.
-  const joint = box(DESK.wingWidth - 0.12, 0.03, 0.06, standard(0xe6ded3, { roughness: 0.6 }));
-  joint.position.set(DESK.wingCenterX, legTop - 0.015, DESK.front - 0.05);
-  group.add(joint);
-
-  // Black steel legs under the left return.
+  // Black steel legs under the left end of the main run.
   const padH = 0.03;
   const legH = legTop - padH;
   const legPositions = [
-    [DESK.left + 0.18, DESK.back + 0.16],
-    [DESK.left + 0.18, DESK.wingFront - 0.16],
-    [DESK.wingRight - 0.16, DESK.wingFront - 0.16],
+    [DESK.left + 0.16, DESK.back + 0.16],
+    [DESK.left + 0.16, DESK.front - 0.16],
   ];
   for (const [x, z] of legPositions) {
     const pad = roundedBox(0.085, padH, 0.085, 0.014, blackMat);
@@ -60,59 +62,56 @@ function createDesk() {
     group.add(leg);
   }
 
-  // Crossbar between the two left legs and a second one along the wing front.
-  const leftBackZ = DESK.back + 0.16;
-  const leftFrontZ = DESK.wingFront - 0.16;
-  const sideBar = box(0.062, 0.065, leftFrontZ - leftBackZ - 0.07, blackMat);
-  sideBar.position.set(DESK.left + 0.18, legTop - 0.0325, (leftBackZ + leftFrontZ) / 2);
+  // Crossbar between the two left legs.
+  const sideBar = box(0.062, 0.065, DESK.depth - 0.39, blackMat);
+  sideBar.position.set(DESK.left + 0.16, legTop - 0.0325, (DESK.back + DESK.front) / 2);
   group.add(sideBar);
 
-  const wingBarStart = DESK.left + 0.18 + 0.07;
-  const wingBarEnd = DESK.wingRight - 0.16 - 0.035;
-  const wingBar = box(wingBarEnd - wingBarStart, 0.065, 0.062, blackMat);
-  wingBar.position.set((wingBarStart + wingBarEnd) / 2, legTop - 0.0325, leftFrontZ);
-  group.add(wingBar);
-
-  // Right drawer pedestal under the main wing. Its top is flush with the underside.
-  const pedX = 0.47;
-  const pedZ = -2.50;
-  const pedW = 0.68;
-  const pedD = 0.62;
+  // White drawer cabinet 1 under the right part of the main run.
   const plinthH = 0.08;
-  const plinth = roundedBox(pedW - 0.08, plinthH, pedD - 0.08, 0.02, standard(0xe9e2d8, { roughness: 0.6 }));
-  plinth.position.set(pedX, plinthH / 2, pedZ);
-  group.add(plinth);
-
   const bodyH = legTop - plinthH;
-  const body = roundedBox(pedW, bodyH, pedD, 0.03, whiteMat);
-  body.position.set(pedX, plinthH + bodyH / 2, pedZ);
-  group.add(body);
+  const mkBody = (cx, cz, w, d) => {
+    const pl = roundedBox(w - 0.08, plinthH, d - 0.08, 0.02, standard(0xe9e2d8, { roughness: 0.6 }));
+    pl.position.set(cx, plinthH / 2, cz);
+    const b = roundedBox(w, bodyH, d, 0.03, whiteMat);
+    b.position.set(cx, plinthH + bodyH / 2, cz);
+    group.add(pl, b);
+  };
+  const cab1 = { x: 2.80, z: -2.50, w: 0.72, d: 0.66 };
+  mkBody(cab1.x, cab1.z, cab1.w, cab1.d);
 
-  // Back support beam from the left return leg to the pedestal.
-  const legX = DESK.left + 0.18;
-  const beamStart = legX + 0.035;
-  const beamEnd = pedX - pedW / 2;
+  // Back beam from the left legs to cabinet 1.
+  const beamStart = DESK.left + 0.16 + 0.035;
+  const beamEnd = cab1.x - cab1.w / 2;
   const beam = box(beamEnd - beamStart, 0.065, 0.058, blackMat);
   beam.position.set((beamStart + beamEnd) / 2, legTop - 0.0325, DESK.back + 0.12);
   group.add(beam);
 
-  // Two clean drawer fronts, sitting 0.005 in front of the body face.
-  const bodyFrontZ = pedZ + pedD / 2;
-  const frontThickness = 0.028;
-  const frontW = pedW - 0.08;
-  const frontZ = bodyFrontZ + 0.005 + frontThickness / 2;
-  const drawers = [
-    { y: 1.195, h: 0.4 },
-    { y: 0.56, h: 0.8 },
-  ];
+  // Drawer fronts: cabinet 1 faces the room (+Z), cabinet 2 faces left (-X).
+  const drawers = [{ y: 1.195, h: 0.4 }, { y: 0.56, h: 0.8 }];
+  const ft = 0.028;
+  const faceZ = cab1.z + cab1.d / 2 + 0.005 + ft / 2;
   for (const d of drawers) {
-    const front = roundedBox(frontW, d.h, frontThickness, 0.022, drawerMat);
-    front.position.set(pedX, d.y, frontZ);
+    const front = roundedBox(cab1.w - 0.08, d.h, ft, 0.022, drawerMat);
+    front.position.set(cab1.x, d.y, faceZ);
     group.add(front);
-
     const knob = cylinder(0.032, 0.032, 0.042, brassMat, 20);
     knob.rotation.x = Math.PI / 2;
-    knob.position.set(pedX, d.y, bodyFrontZ + 0.005 + frontThickness + 0.012);
+    knob.position.set(cab1.x, d.y, cab1.z + cab1.d / 2 + 0.005 + ft + 0.012);
+    group.add(knob);
+  }
+
+  // Drawer cabinet 2 under the return run along the right wall.
+  const cab2 = { x: 3.68, z: -0.70, w: 0.80, d: 1.72 };
+  mkBody(cab2.x, cab2.z, cab2.w, cab2.d);
+  const faceX = cab2.x - cab2.w / 2 - 0.005 - ft / 2;
+  for (const d of drawers) {
+    const front = roundedBox(ft, d.h, cab2.d - 0.08, 0.022, drawerMat);
+    front.position.set(faceX, d.y, cab2.z);
+    group.add(front);
+    const knob = cylinder(0.032, 0.032, 0.042, brassMat, 20);
+    knob.rotation.z = Math.PI / 2;
+    knob.position.set(cab2.x - cab2.w / 2 - 0.005 - ft - 0.012, d.y, cab2.z);
     group.add(knob);
   }
 
@@ -194,7 +193,7 @@ function createMonitors() {
     texture: mainTex,
   });
   // Main 16:9 display in front of the chair, nudged slightly to the right.
-  main.group.position.set(-1.22, DESK.topY, -2.58);
+  main.group.position.set(1.82, DESK.topY, -2.64);
   main.group.rotation.y = 0.035;
   group.add(main.group);
 
@@ -207,13 +206,13 @@ function createMonitors() {
     texture: sideTex,
     ledColor: 0xffd38a,
   });
-  side.group.position.set(-2.50, DESK.topY, -2.40);
-  side.group.rotation.y = 0.28;
+  side.group.position.set(0.62, DESK.topY, -2.52);
+  side.group.rotation.y = 0.30;
   group.add(side.group);
 
   // World positions used for the soft screen glow lights in main.js.
-  const mainCenter = new THREE.Vector3(-1.22, DESK.topY + 1.07, -2.58 + 0.26);
-  const sideCenter = new THREE.Vector3(-2.50 + Math.sin(0.28) * 0.24, DESK.topY + 1.07, -2.40 + Math.cos(0.28) * 0.24);
+  const mainCenter = new THREE.Vector3(1.82, DESK.topY + 1.07, -2.64 + 0.26);
+  const sideCenter = new THREE.Vector3(0.62 + Math.sin(0.30) * 0.24, DESK.topY + 1.07, -2.52 + Math.cos(0.30) * 0.24);
 
   return { group, main, side, mainCenter, sideCenter };
 }

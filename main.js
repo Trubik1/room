@@ -117,12 +117,12 @@ scene.add(characters.group);
 
 // Cool-blue glow spilling from the main screen onto the keyboard and the character.
 const screenGlow = new THREE.PointLight(0xbcd4ff, 5.2, 4.4, 2.0);
-screenGlow.position.set(-1.35, 2.56, -2.02);
+screenGlow.position.set(1.70, 2.56, -2.24);
 scene.add(screenGlow);
 
 // Second, softer fill in front of the portrait dashboard on the left.
 const sideScreenGlow = new THREE.PointLight(0xffe2c4, 2.4, 3.0, 2.0);
-sideScreenGlow.position.set(-2.36, 2.5, -1.92);
+sideScreenGlow.position.set(0.83, 2.5, -2.14);
 scene.add(sideScreenGlow);
 
 // Soft pink spill from the glass side of the tower.
@@ -137,7 +137,7 @@ scene.add(pcGlow);
 
 // Gentle warm daylight bounce just inside the left-wall window.
 const windowFill = new THREE.PointLight(0xffdfb8, 2.4, 5.5, 2.0);
-windowFill.position.set(-3.7, 2.85, -0.45);
+windowFill.position.set(-1.05, 2.85, -2.15);
 scene.add(windowFill);
 
 /* ------------------------------------------------------------------ */
@@ -147,22 +147,22 @@ scene.add(windowFill);
 const FOV = 36;
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 110);
 
-const HOME_TARGET = new THREE.Vector3(-0.05, 1.8, -0.3);
-const HOME_OFFSET = new THREE.Vector3(9.4, 6.4, 12.8);
-const PORTRAIT_TARGET = new THREE.Vector3(-0.12, 2.3, -0.1);
+const HOME_TARGET = new THREE.Vector3(-0.05, 1.85, -0.35);
+const HOME_OFFSET = new THREE.Vector3(-9.4, 6.4, 12.8);
+const PORTRAIT_TARGET = new THREE.Vector3(-0.1, 2.3, -0.1);
 
 const DEG = Math.PI / 180;
 const BASE_AZIMUTH = Math.atan2(HOME_OFFSET.x, HOME_OFFSET.z);
 const BASE_ELEVATION = Math.atan2(HOME_OFFSET.y, Math.hypot(HOME_OFFSET.x, HOME_OFFSET.z));
 // On a tall phone screen the room's long axis is turned to run down the display
 // (camera swings round towards the open right side and looks a bit more from above).
-const PORTRAIT_AZIMUTH = 82 * DEG;
+const PORTRAIT_AZIMUTH = -82 * DEG;
 const PORTRAIT_ELEVATION = 42 * DEG;
 
 // Bounding box corners of the whole diorama, used to fit the home view to any aspect.
 const FIT_POINTS = [];
 {
-  const xs = [ROOM.left - ROOM.wallThickness - 0.05, ROOM.right + 0.02];
+  const xs = [ROOM.left - 0.02, ROOM.right + ROOM.wallThickness + 0.05];
   const ys = [-ROOM.floorThickness - 0.08, ROOM.height + 0.09];
   const zs = [ROOM.back - ROOM.wallThickness - 0.05, ROOM.front + 0.02];
   for (const x of xs) for (const y of ys) for (const z of zs) FIT_POINTS.push(new THREE.Vector3(x, y, z));
