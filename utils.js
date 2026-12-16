@@ -70,10 +70,10 @@ export const MAT = {
 
 // Double bed along the left side of the room, head against the back wall.
 export const BED = {
-  x: -3.47,
-  width: 1.66,
+  x: -3.34,
+  width: 1.88,
   headZ: -2.72,
-  footZ: 0.62,
+  footZ: 0.64,
   mattressTop: 0.64,
 };
 

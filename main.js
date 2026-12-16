@@ -36,7 +36,7 @@ renderer.setClearColor(0x000000, 0);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 /* ------------------------------------------------------------------ */
@@ -60,14 +60,14 @@ pmrem.dispose();
 /* ------------------------------------------------------------------ */
 
 // Soft sky/ground fill.
-const hemi = new THREE.HemisphereLight(0xfff2e2, 0xb1978c, 0.78);
+const hemi = new THREE.HemisphereLight(0xfff0de, 0xb1978c, 0.7);
 scene.add(hemi);
 
-const ambient = new THREE.AmbientLight(0xfff0e2, 0.07);
+const ambient = new THREE.AmbientLight(0xfff0e2, 0.05);
 scene.add(ambient);
 
 // Warm window-like key light with soft shadows.
-const sun = new THREE.DirectionalLight(0xffdfb6, 2.85);
+const sun = new THREE.DirectionalLight(0xffd9ad, 3.05);
 sun.position.set(-5.6, 9.2, 5.8);
 sun.target.position.set(0.55, 0.95, -1.25);
 sun.castShadow = true;
@@ -86,7 +86,7 @@ scene.add(sun);
 scene.add(sun.target);
 
 // Very soft cool bounce from the open side of the diorama.
-const bounce = new THREE.DirectionalLight(0xd4e4ff, 0.24);
+const bounce = new THREE.DirectionalLight(0xd4e4ff, 0.3);
 bounce.position.set(7, 4, 8);
 bounce.target.position.set(0.2, 1.5, -1.0);
 scene.add(bounce);
@@ -135,10 +135,20 @@ pcGlow.position.set(
 );
 scene.add(pcGlow);
 
-// Gentle warm daylight bounce just inside the left-wall window.
+// Gentle warm daylight bounce just inside the back-wall window.
 const windowFill = new THREE.PointLight(0xffdfb8, 2.4, 5.5, 2.0);
 windowFill.position.set(-1.05, 2.85, -2.15);
 scene.add(windowFill);
+
+// Warm glow from the fairy lights strung along the top of both walls.
+const fairyGlow = new THREE.PointLight(0xffc386, 1.25, 8.5, 2.0);
+fairyGlow.position.set(0.8, 4.35, -1.8);
+scene.add(fairyGlow);
+
+// Soft warm spill from the monitor light bar onto the desk and keyboard.
+const barGlow = new THREE.PointLight(0xffd2a0, 0.85, 2.6, 2.0);
+barGlow.position.set(1.82, DESK.topY + 1.42, -2.28);
+scene.add(barGlow);
 
 /* ------------------------------------------------------------------ */
 /*  Camera & controls ("spirit observer" view)                         */
@@ -289,6 +299,7 @@ function animate() {
   // Subtle breathing of the practical screen glow.
   screenGlow.intensity = 5.0 + Math.sin(elapsed * 1.1) * 0.3;
   pcGlow.intensity = 2.5 + Math.sin(elapsed * 0.9 + 1.2) * 0.3;
+  fairyGlow.intensity = 1.2 + Math.sin(elapsed * 0.8) * 0.07;
 
   renderer.render(scene, camera);
 
@@ -302,4 +313,4 @@ function animate() {
 animate();
 
 // Small debugging handle for tinkering in the browser console.
-window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill } };
+window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow } };

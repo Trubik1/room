@@ -5,11 +5,11 @@ import {
 
 /** Where the tower sits on the desktop and which way its glass faces. */
 export const TOWER_INFO = {
-  x: 3.62,
+  x: 3.60,
   y: DESK.topY,
-  z: -2.33,
+  z: -2.35,
   rotationY: -0.55,
-  scale: 0.88,
+  scale: 0.92,
 };
 
 const SHROUD_TOP = 0.315;
@@ -257,9 +257,9 @@ export function createPcTower() {
 
   const glowTex = createGlowTexture();
 
-  const frameMat = standard(0x1e2128, { roughness: 0.4, metalness: 0.55 });
-  const panelMat = standard(0x242830, { roughness: 0.56, metalness: 0.35 });
-  const interiorDark = standard(0x17191e, { roughness: 0.62, metalness: 0.25 });
+  const frameMat = standard(0x22262e, { roughness: 0.4, metalness: 0.55 });
+  const panelMat = standard(0x2a2f39, { roughness: 0.54, metalness: 0.35 });
+  const interiorDark = standard(0x1d2027, { roughness: 0.62, metalness: 0.25 });
   const pcbMat = standard(0x1f2b2d, { roughness: 0.7, metalness: 0.15 });
   const silverMat = standard(0xbfc4cb, { roughness: 0.34, metalness: 0.72 });
   const pearlMat = standard(0xe7e1d8, { roughness: 0.38, metalness: 0.25 });
@@ -370,7 +370,7 @@ export function createPcTower() {
     new THREE.MeshPhysicalMaterial({
       color: 0xd2ebff,
       transparent: true,
-      opacity: 0.15,
+      opacity: 0.12,
       roughness: 0.035,
       metalness: 0,
       clearcoat: 1,
@@ -580,17 +580,35 @@ export function createPcTower() {
 
   /* ---------------- Internal accent lights ---------------- */
 
-  const glowLightA = new THREE.PointLight(0xff6fc7, 0.62, 1.7, 2);
+  const glowLightA = new THREE.PointLight(0xff6fc7, 0.9, 1.8, 2);
   glowLightA.position.set(-0.12, 0.8, 0.2);
   group.add(glowLightA);
 
-  const glowLightB = new THREE.PointLight(0x5fd4ff, 0.34, 1.5, 2);
+  const glowLightB = new THREE.PointLight(0x5fd4ff, 0.5, 1.6, 2);
   glowLightB.position.set(0.18, 0.42, 0.2);
   group.add(glowLightB);
 
   /* ---------------- Shadows & animation ---------------- */
 
+  // Soft additive RGB spill on the desktop around the case.
+  const underglowMat = new THREE.MeshBasicMaterial({
+    map: glowTex,
+    color: 0xff79c8,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const underglow = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.45), underglowMat);
+  underglow.rotation.x = -Math.PI / 2;
+  underglow.position.set(0, 0.006, 0);
+  underglow.renderOrder = 2;
+  group.add(underglow);
+
   applyShadows(group, true, true);
+  underglow.castShadow = false;
+  underglow.receiveShadow = false;
   glass.castShadow = true;
   glass.receiveShadow = false;
   glint.castShadow = false;
@@ -625,6 +643,7 @@ export function createPcTower() {
 
     glowLightA.color.setHSL((time * 0.075 + 0.1) % 1, 0.85, 0.62);
     glowLightB.color.setHSL((time * 0.075 + 0.55) % 1, 0.85, 0.62);
+    underglowMat.color.setHSL((time * 0.075 + 0.2) % 1, 0.82, 0.62);
   }
 
   return { group, kitty, fans, glass, update };

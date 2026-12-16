@@ -3,6 +3,7 @@ import {
   DESK, CHAIR, MAT, KEYBOARD, MOUSE, MUG, MUG_HOME, COLORS,
   box, roundedBox, cylinder, sphere, standard, applyShadows, clamp, lerp, smoothstep,
   makeCanvasTexture, createMatTexture, createCodeEditorTexture, createDashboardTexture, createCoffeeTexture,
+  createGlowTexture,
 } from './utils.js';
 
 const MAT_TOP = DESK.topY + MAT.thickness;
@@ -197,6 +198,37 @@ function createMonitors() {
   main.group.rotation.y = 0.035;
   group.add(main.group);
 
+  // Slim monitor light bar resting on top of the main display.
+  const barMat = standard(0x24272e, { roughness: 0.4, metalness: 0.5 });
+  const lightBar = cylinder(0.03, 0.03, 0.98, barMat, 22);
+  lightBar.rotation.z = Math.PI / 2;
+  lightBar.position.set(0, 1.632, 0.072);
+  main.group.add(lightBar);
+  const barClip = roundedBox(0.09, 0.055, 0.09, 0.016, barMat, 3);
+  barClip.position.set(0, 1.612, 0.012);
+  main.group.add(barClip);
+  const barGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd9a8, toneMapped: false });
+  const barGlow = box(0.86, 0.016, 0.026, barGlowMat);
+  barGlow.position.set(0, 1.605, 0.095);
+  barGlow.castShadow = false;
+  main.group.add(barGlow);
+
+  // Soft bias-lighting halo on the wall behind each screen.
+  const haloMat = (color, opacity) => new THREE.SpriteMaterial({
+    map: createGlowTexture(),
+    color,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const mainHalo = new THREE.Sprite(haloMat(0xffa27c, 0.34));
+  mainHalo.scale.set(2.7, 1.75, 1);
+  mainHalo.position.set(0, 1.02, -0.14);
+  mainHalo.renderOrder = 1;
+  main.group.add(mainHalo);
+
   // Portrait secondary dashboard on the left, angled inwards towards the chair.
   const sideTex = createDashboardTexture();
   sideTex.wrapS = sideTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -209,6 +241,12 @@ function createMonitors() {
   side.group.position.set(0.62, DESK.topY, -2.52);
   side.group.rotation.y = 0.30;
   group.add(side.group);
+
+  const sideHalo = new THREE.Sprite(haloMat(0xffc79e, 0.24));
+  sideHalo.scale.set(1.45, 1.8, 1);
+  sideHalo.position.set(0, 1.05, -0.12);
+  sideHalo.renderOrder = 1;
+  side.group.add(sideHalo);
 
   // World positions used for the soft screen glow lights in main.js.
   const mainCenter = new THREE.Vector3(1.82, DESK.topY + 1.07, -2.64 + 0.26);
@@ -594,6 +632,126 @@ function createChair() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Cozy desk styling: headphones, books, succulent                   */
+/* ------------------------------------------------------------------ */
+
+function createDeskDecor() {
+  const group = new THREE.Group();
+  group.name = 'deskDecor';
+  const topY = DESK.topY;
+
+  /* ---- Headphones on a stand on the return wing ---- */
+  const stand = new THREE.Group();
+  stand.position.set(3.86, topY, -1.16);
+  const darkMat = standard(0x2c2f37, { roughness: 0.55, metalness: 0.25 });
+  const metalMat = standard(0x9aa0ab, { roughness: 0.34, metalness: 0.65 });
+  const cushionMat = standard(0xc9a184, { roughness: 0.82 });
+
+  const standBase = cylinder(0.115, 0.13, 0.026, darkMat, 28);
+  standBase.position.y = 0.013;
+  stand.add(standBase);
+  const standPole = cylinder(0.024, 0.03, 0.44, metalMat, 18);
+  standPole.position.y = 0.25;
+  stand.add(standPole);
+  const standHook = roundedBox(0.3, 0.045, 0.07, 0.02, darkMat, 3);
+  standHook.position.y = 0.475;
+  stand.add(standHook);
+
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.032, 10, 28, Math.PI), darkMat);
+  band.position.set(0, 0.33, 0.045);
+  stand.add(band);
+  for (const sx of [-1, 1]) {
+    const arm = roundedBox(0.05, 0.12, 0.06, 0.022, darkMat, 3);
+    arm.position.set(sx * 0.178, 0.255, 0.045);
+    stand.add(arm);
+    const cup = roundedBox(0.105, 0.19, 0.135, 0.048, darkMat, 4);
+    cup.position.set(sx * 0.2, 0.16, 0.045);
+    cup.rotation.z = sx * -0.08;
+    stand.add(cup);
+    const cushion = roundedBox(0.055, 0.15, 0.105, 0.026, cushionMat, 3);
+    cushion.position.set(sx * 0.142, 0.16, 0.045);
+    cushion.rotation.z = sx * -0.08;
+    stand.add(cushion);
+  }
+  applyShadows(stand, true, true);
+  group.add(stand);
+
+  /* ---- Small stack of books ---- */
+  const bookSpecs = [
+    { w: 0.46, h: 0.06, d: 0.32, color: 0x8fae97, rot: 0.1, dx: 0, dz: 0 },
+    { w: 0.42, h: 0.05, d: 0.29, color: 0xd39a7c, rot: -0.08, dx: 0.02, dz: -0.01 },
+    { w: 0.38, h: 0.045, d: 0.26, color: 0xeadfce, rot: 0.16, dx: -0.015, dz: 0.01 },
+  ];
+  const pageMat = standard(0xf7f2e8, { roughness: 0.86 });
+  const stack = new THREE.Group();
+  stack.position.set(3.6, topY, -0.52);
+  stack.rotation.y = 0.12;
+  let bookY = 0;
+  for (const b of bookSpecs) {
+    const book = new THREE.Group();
+    const cover = roundedBox(b.w, b.h, b.d, 0.014, standard(b.color, { roughness: 0.72 }), 3);
+    cover.position.y = b.h / 2;
+    const pages = box(b.w - 0.05, b.h * 0.56, b.d + 0.012, pageMat);
+    pages.position.y = b.h / 2;
+    pages.castShadow = false;
+    book.add(cover, pages);
+    book.position.set(b.dx, bookY, b.dz);
+    book.rotation.y = b.rot;
+    stack.add(book);
+    bookY += b.h + 0.002;
+  }
+  applyShadows(stack, true, true);
+  group.add(stack);
+
+  /* ---- Little ceramic succulent pot near the front of the return ---- */
+  const succulent = new THREE.Group();
+  succulent.position.set(3.5, topY, 0.0);
+  const potMat = standard(0xf0e4d4, { roughness: 0.68 });
+  const pot = new THREE.Mesh(
+    new THREE.LatheGeometry([
+      new THREE.Vector2(0.075, 0),
+      new THREE.Vector2(0.09, 0.03),
+      new THREE.Vector2(0.108, 0.15),
+      new THREE.Vector2(0.116, 0.17),
+      new THREE.Vector2(0.1, 0.17),
+      new THREE.Vector2(0.092, 0.14),
+      new THREE.Vector2(0, 0.14),
+    ], 28),
+    potMat
+  );
+  succulent.add(pot);
+  const soil = cylinder(0.094, 0.094, 0.022, standard(0x4d382b, { roughness: 1 }), 24);
+  soil.position.y = 0.142;
+  succulent.add(soil);
+
+  const leafSage = standard(0x7fa38b, { roughness: 0.62 });
+  const leafLight = standard(0x9bbba1, { roughness: 0.64 });
+  const leafGeo = sphere(1, leafSage, 12, 9).geometry;
+  for (let ring = 0; ring < 2; ring++) {
+    const count = ring === 0 ? 8 : 5;
+    const len = ring === 0 ? 0.105 : 0.075;
+    const rad = ring === 0 ? 0.062 : 0.03;
+    const y = ring === 0 ? 0.195 : 0.225;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + ring * 0.4;
+      const leaf = new THREE.Mesh(leafGeo, ring === 0 ? leafSage : leafLight);
+      leaf.scale.set(0.036, len, 0.022);
+      leaf.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+      leaf.rotation.set(0, -a, ring === 0 ? -0.85 : -0.4);
+      succulent.add(leaf);
+    }
+  }
+  const bud = sphere(0.034, leafLight, 12, 9);
+  bud.scale.set(1, 1.35, 1);
+  bud.position.y = 0.25;
+  succulent.add(bud);
+  applyShadows(succulent, true, true);
+  group.add(succulent);
+
+  return group;
+}
+
+/* ------------------------------------------------------------------ */
 /*  Factory                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -609,6 +767,9 @@ export function createDeskAndSetup() {
 
   const peripherals = createMatAndPeripherals();
   group.add(peripherals);
+
+  const decor = createDeskDecor();
+  group.add(decor);
 
   const mug = createMug();
   group.add(mug);

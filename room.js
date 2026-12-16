@@ -3,6 +3,7 @@ import {
   ROOM, RUG, COLORS,
   box, cylinder, roundedBox, sphere, standard, applyShadows,
   createWallpaperTexture, createWoodTexture, createRugTexture, createSkyTexture, createArtTexture,
+  createGlowTexture,
   clamp,
 } from './utils.js';
 
@@ -479,6 +480,59 @@ function createPlant() {
     group.add(leafGroup);
   });
 
+  /* ---- Soft cream and blush blossoms among the leaves ---- */
+  const petalCream = standard(0xf7efe4, { roughness: 0.62 });
+  const petalBlush = standard(0xe9b7ae, { roughness: 0.64 });
+  const pollenMat = standard(0xf0c15a, { roughness: 0.48 });
+  const flowerStemMat = standard(0x64806a, { roughness: 0.8 });
+  const blooms = [
+    { az: 0.55, r: 0.20, h: 2.56, size: 0.105, mat: petalCream },
+    { az: 2.05, r: 0.17, h: 2.34, size: 0.092, mat: petalBlush },
+    { az: 3.55, r: 0.16, h: 2.2, size: 0.088, mat: petalCream },
+    { az: 4.9, r: 0.19, h: 2.44, size: 0.098, mat: petalBlush },
+    { az: 1.3, r: 0.14, h: 1.98, size: 0.08, mat: petalCream },
+  ];
+
+  blooms.forEach((bloom, i) => {
+    const end = new THREE.Vector3(
+      Math.cos(bloom.az) * bloom.r,
+      bloom.h,
+      Math.sin(bloom.az) * bloom.r
+    );
+    const base = new THREE.Vector3(0, 0.49, 0);
+    const mid = new THREE.Vector3(
+      Math.cos(bloom.az) * bloom.r * 0.4,
+      0.49 + (bloom.h - 0.49) * 0.55,
+      Math.sin(bloom.az) * bloom.r * 0.4
+    );
+    const stem = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, mid, end]), 16, 0.011, 6, false),
+      flowerStemMat
+    );
+    group.add(stem);
+
+    const flower = new THREE.Group();
+    flower.position.copy(end);
+    flower.rotation.y = -0.55;
+    flower.rotation.x = -0.3;
+    flower.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.12;
+
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2;
+      const petal = sphere(bloom.size, bloom.mat, 12, 8);
+      petal.scale.set(1.0, 0.58, 0.26);
+      petal.position.set(Math.cos(a) * bloom.size * 0.85, Math.sin(a) * bloom.size * 0.85, 0);
+      petal.rotation.z = a;
+      petal.castShadow = false;
+      flower.add(petal);
+    }
+    const pollen = sphere(bloom.size * 0.3, pollenMat, 10, 8);
+    pollen.position.z = bloom.size * 0.22;
+    pollen.castShadow = false;
+    flower.add(pollen);
+    group.add(flower);
+  });
+
   applyShadows(group, true, true);
   return group;
 }
@@ -617,9 +671,153 @@ function createGallery() {
   add(0.58, 0.76, 1, 0xe9e0d4, 1.42, 4.08, ROOM.back);
   add(0.92, 0.66, 0, 0xb98b62, 2.34, 4.02, ROOM.back);
   add(0.52, 0.68, 2, 0xe9e0d4, 3.18, 4.06, ROOM.back);
+  // Above the bed, a softer pair of prints.
+  add(0.76, 0.94, 2, 0xe9e0d4, -3.55, 3.36, ROOM.back);
+  add(0.46, 0.62, 0, 0xb98b62, -2.72, 3.74, ROOM.back);
   // Right wall gallery above the desk return.
-  add(0.74, 0.94, 0, 0xb98b62, ROOM.right, 3.78, -0.62, -Math.PI / 2);
-  add(0.56, 0.72, 2, 0xe9e0d4, ROOM.right, 3.62, 0.42, -Math.PI / 2);
+  add(0.80, 1.00, 0, 0xb98b62, ROOM.right, 3.72, -1.52, -Math.PI / 2);
+  add(0.58, 0.74, 2, 0xe9e0d4, ROOM.right, 3.56, -0.62, -Math.PI / 2);
+  add(0.62, 0.80, 1, 0xe9e0d4, ROOM.right, 3.80, 0.42, -Math.PI / 2);
+  add(0.46, 0.58, 0, 0xb98b62, ROOM.right, 3.46, 1.28, -Math.PI / 2);
+  return g;
+}
+
+function createStringLights() {
+  const g = new THREE.Group();
+  g.name = 'stringLights';
+  const wireMat = standard(0x3c332d, { roughness: 0.7 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false });
+  const bulbGeo = new THREE.SphereGeometry(0.042, 10, 8);
+  const capGeo = new THREE.CylinderGeometry(0.014, 0.017, 0.028, 8);
+  const capMat = standard(0x5a4a3e, { roughness: 0.65 });
+  const bulbPositions = [];
+
+  const addRun = (points) => {
+    const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.007, 5, false), wireMat);
+    tube.castShadow = false;
+    g.add(tube);
+    const count = Math.max(10, Math.round(curve.getLength() / 0.36));
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const p = curve.getPointAt(t);
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.position.set(p.x, p.y - 0.022, p.z);
+      cap.castShadow = false;
+      g.add(cap);
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(p.x, p.y - 0.065, p.z);
+      bulb.castShadow = false;
+      g.add(bulb);
+      bulbPositions.push(p.x, p.y - 0.065, p.z);
+    }
+  };
+
+  // Three soft swags along the back wall, then two down the right wall.
+  addRun([
+    [-4.12, 4.86, ROOM.back + 0.1],
+    [-2.35, 4.64, ROOM.back + 0.12],
+    [-0.25, 4.68, ROOM.back + 0.12],
+    [1.95, 4.62, ROOM.back + 0.12],
+    [4.16, 4.86, ROOM.back + 0.1],
+  ]);
+  addRun([
+    [ROOM.right - 0.1, 4.86, ROOM.back + 0.1],
+    [ROOM.right - 0.12, 4.66, -1.35],
+    [ROOM.right - 0.12, 4.7, 0.45],
+    [ROOM.right - 0.1, 4.86, 2.45],
+  ]);
+
+  // One cheap additive glow layer for all bulbs.
+  const glowGeo = new THREE.BufferGeometry();
+  glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(bulbPositions, 3));
+  const glow = new THREE.Points(glowGeo, new THREE.PointsMaterial({
+    map: createGlowTexture(),
+    color: 0xffc98e,
+    size: 0.42,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+    toneMapped: false,
+  }));
+  glow.renderOrder = 3;
+  g.add(glow);
+  return g;
+}
+
+function createWallClock() {
+  const g = new THREE.Group();
+  g.name = 'wallClock';
+  const oak = standard(0xb98b62, { roughness: 0.55 });
+  const faceMat = standard(0xf4ede2, { roughness: 0.7 });
+  const handMat = standard(0x33302f, { roughness: 0.5 });
+
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 48), oak);
+  rim.rotation.z = Math.PI / 2;
+  g.add(rim);
+
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.295, 48), faceMat);
+  face.rotation.y = -Math.PI / 2;
+  face.position.x = -0.027;
+  g.add(face);
+
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.012), handMat);
+    tick.position.set(-0.031, Math.cos(a) * 0.245, Math.sin(a) * 0.245);
+    tick.rotation.x = a;
+    g.add(tick);
+  }
+
+  const hourPivot = new THREE.Group();
+  hourPivot.position.x = -0.032;
+  const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.15, 0.018), handMat);
+  hourHand.position.y = 0.065;
+  hourPivot.add(hourHand);
+  hourPivot.rotation.x = -0.9;
+  g.add(hourPivot);
+
+  const minutePivot = new THREE.Group();
+  minutePivot.position.x = -0.036;
+  const minuteHand = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.23, 0.014), handMat);
+  minuteHand.position.y = 0.105;
+  minutePivot.add(minuteHand);
+  minutePivot.rotation.x = 1.4;
+  g.add(minutePivot);
+
+  const pin = new THREE.Mesh(new THREE.CircleGeometry(0.018, 16), standard(0xc68467, { roughness: 0.5 }));
+  pin.rotation.y = -Math.PI / 2;
+  pin.position.x = -0.04;
+  g.add(pin);
+
+  g.position.set(ROOM.right - 0.02, 3.78, 1.92);
+  return g;
+}
+
+function createSlippers() {
+  const g = new THREE.Group();
+  g.name = 'slippers';
+  const soleMat = standard(0xe7ddcd, { roughness: 0.9 });
+  const upperMat = standard(0xd39a7c, { roughness: 0.92 });
+  const pair = [
+    { x: -2.86, z: 0.92, rot: -0.22 },
+    { x: -2.62, z: 1.2, rot: 0.14 },
+  ];
+  for (const s of pair) {
+    const slipper = new THREE.Group();
+    const sole = roundedBox(0.16, 0.035, 0.3, 0.04, soleMat, 4);
+    sole.position.set(0, 0.0175, 0);
+    const upper = roundedBox(0.15, 0.075, 0.17, 0.05, upperMat, 4);
+    upper.position.set(0, 0.07, 0.06);
+    upper.rotation.x = -0.12;
+    slipper.add(sole, upper);
+    slipper.position.set(s.x, 0, s.z);
+    slipper.rotation.y = s.rot;
+    g.add(slipper);
+  }
+  applyShadows(g, true, true);
   return g;
 }
 
@@ -790,6 +988,10 @@ export function createRoom() {
   group.add(rug);
   const plant = createPlant();
   group.add(plant);
+  const stringLights = createStringLights();
+  group.add(stringLights);
+  group.add(createWallClock());
+  group.add(createSlippers());
 
   applyShadows(group, true, true);
   floor.castShadow = false;
@@ -797,6 +999,9 @@ export function createRoom() {
   backCap.castShadow = false;
   rightCap.castShadow = false;
   floor.name = 'floor';
+  stringLights.traverse((o) => {
+    if (o.isMesh || o.isPoints) o.castShadow = false;
+  });
 
   return {
     group,
