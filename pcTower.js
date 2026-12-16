@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
-  DESK, roundedBox, box, cylinder, sphere, standard, applyShadows, createGlowTexture,
+  DESK, standard, applyShadows, createGlowTexture,
 } from './utils.js';
 
 /** Where the tower sits on the desktop and which way its glass faces. */
@@ -16,7 +16,9 @@ export const TOWER_INFO = {
 /**
  * The tower model is authored in Blender (blender/build_pc_tower.py) and
  * exported to assets/pc_tower.glb in the same local frame as this group:
- * +X right, +Y up, +Z towards the glass side panel.
+ * +X right (front panel with AIO radiator + 2 intake fans), +Y up,
+ * +Z towards the glass side panel, -X rear (exhaust fan).
+ * Hello Kitty, fans, AIO, RAM, GPU and cables are all part of the GLB.
  */
 const MODEL_URL = new URL('./assets/pc_tower.glb', import.meta.url).href;
 
@@ -24,16 +26,13 @@ const MODEL_URL = new URL('./assets/pc_tower.glb', import.meta.url).href;
 const RGB_MATERIALS = [
   { name: 'rgb_rear_ring', phase: 0.15 },
   { name: 'rgb_pump_ring', phase: 0.35 },
-  { name: 'rgb_rad_edge', phase: 0.55 },
+  { name: 'rgb_front_ring', phase: 0.55 },
   { name: 'rgb_ram_0', phase: 0.2 },
   { name: 'rgb_ram_1', phase: 0.4 },
 ];
 
 // Slots modelled in Blender for the rainbow strip along the GPU top edge.
 const GPU_STRIP = { x: -0.11, yFront: 0.602, zFront: 0.0238, yTop: 0.612, zTop: 0.005 };
-
-// Hello Kitty stands on the graphics card backplate, just in front of the pump.
-const KITTY_POS = { x: -0.05, y: 0.608, z: -0.085, scale: 0.78 };
 
 /* ------------------------------------------------------------------ */
 /*  Rainbow strip texture                                              */
@@ -55,99 +54,6 @@ function createRainbowTexture() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Hello Kitty figurine                                               */
-/* ------------------------------------------------------------------ */
-
-function createHelloKitty() {
-  const kitty = new THREE.Group();
-  kitty.name = 'helloKitty';
-
-  const white = standard(0xfbf8f4, { roughness: 0.32, metalness: 0.02 });
-  const red = standard(0xd9343f, { roughness: 0.38 });
-  const black = standard(0x1b1b21, { roughness: 0.3 });
-  const yellow = standard(0xf2b632, { roughness: 0.38 });
-
-  // Body and little feet.
-  const body = roundedBox(0.16, 0.14, 0.1, 0.048, white, 5);
-  body.position.y = 0.075;
-  kitty.add(body);
-
-  for (const sx of [-0.047, 0.047]) {
-    const foot = sphere(0.036, white, 16, 12);
-    foot.scale.set(1, 0.78, 1.25);
-    foot.position.set(sx, 0.028, 0.022);
-    kitty.add(foot);
-
-    const arm = sphere(0.032, white, 14, 10);
-    arm.scale.set(0.85, 1.25, 0.9);
-    arm.position.set(sx > 0 ? 0.098 : -0.098, 0.09, 0.012);
-    arm.rotation.z = sx > 0 ? -0.45 : 0.45;
-    kitty.add(arm);
-  }
-
-  // Head.
-  const headGroup = new THREE.Group();
-  headGroup.position.y = 0.192;
-  kitty.add(headGroup);
-
-  const head = sphere(0.097, white, 28, 20);
-  head.scale.set(1.08, 0.93, 0.9);
-  headGroup.add(head);
-
-  // Ears.
-  for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.039, 0.078, 18), white);
-    ear.position.set(sx * 0.066, 0.079, -0.004);
-    ear.rotation.z = -sx * 0.36;
-    headGroup.add(ear);
-  }
-
-  // Red bow on her left ear (viewer's right, +X because the figure faces +Z).
-  const bow = new THREE.Group();
-  bow.position.set(0.07, 0.075, 0.064);
-  bow.rotation.z = 0.28;
-  const leftLoop = sphere(0.042, red, 18, 12);
-  leftLoop.scale.set(1.05, 0.72, 0.42);
-  leftLoop.position.x = -0.036;
-  leftLoop.rotation.z = 0.5;
-  const rightLoop = leftLoop.clone();
-  rightLoop.position.x = 0.036;
-  rightLoop.rotation.z = -0.5;
-  const knot = sphere(0.023, red, 16, 12);
-  knot.scale.set(0.9, 0.9, 0.75);
-  bow.add(leftLoop, rightLoop, knot);
-  headGroup.add(bow);
-
-  // Black bead eyes.
-  for (const sx of [-1, 1]) {
-    const eye = sphere(0.0165, black, 16, 12);
-    eye.scale.set(0.86, 1.15, 0.55);
-    eye.position.set(sx * 0.039, 0.004, 0.081);
-    headGroup.add(eye);
-  }
-
-  // Yellow nose.
-  const nose = sphere(0.0145, yellow, 16, 12);
-  nose.scale.set(1.2, 0.85, 0.72);
-  nose.position.set(0, -0.02, 0.0855);
-  headGroup.add(nose);
-
-  // Whiskers (two per side, kept minimal).
-  const whiskerMat = standard(0x45454f, { roughness: 0.6 });
-  for (const sx of [-1, 1]) {
-    for (let k = 0; k < 2; k++) {
-      const whisker = box(0.05, 0.0045, 0.0045, whiskerMat);
-      whisker.position.set(sx * 0.127, -0.014 + k * 0.024, 0.055);
-      whisker.rotation.z = sx * (k === 0 ? -0.16 : 0.12);
-      headGroup.add(whisker);
-    }
-  }
-
-  applyShadows(kitty, true, true);
-  return kitty;
-}
-
-/* ------------------------------------------------------------------ */
 /*  Tower factory (async: loads the Blender-built GLB)                 */
 /* ------------------------------------------------------------------ */
 
@@ -160,7 +66,7 @@ export async function createPcTower() {
 
   const glowTex = createGlowTexture();
 
-  // Blender model: case, AIO, GPU, RAM, fans, cables.
+  // Blender model: case, motherboard, AIO, GPU, RAM, fans, cables, Hello Kitty.
   const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
   const model = gltf.scene;
   model.name = 'pcTowerModel';
@@ -182,6 +88,9 @@ export async function createPcTower() {
     const m = matByName.get(def.name);
     if (!m) continue;
     m.toneMapped = false;
+    // The GLB stores a strong emission for offline render; tame it in WebGL so
+    // the cycling hue stays saturated instead of clipping to white.
+    m.emissiveIntensity = 1.75;
     rgbEntries.push({ mat: m, phase: def.phase });
   }
 
@@ -191,7 +100,7 @@ export async function createPcTower() {
     new THREE.MeshPhysicalMaterial({
       color: 0xd2ebff,
       transparent: true,
-      opacity: 0.12,
+      opacity: 0.085,
       roughness: 0.035,
       metalness: 0,
       clearcoat: 1,
@@ -260,16 +169,20 @@ export async function createPcTower() {
   haloPump.renderOrder = 4;
   group.add(haloPump);
 
-  // Hello Kitty on the GPU backplate.
-  const kitty = createHelloKitty();
-  kitty.position.set(KITTY_POS.x, KITTY_POS.y, KITTY_POS.z);
-  kitty.scale.setScalar(KITTY_POS.scale);
-  group.add(kitty);
+  // Hello Kitty is modelled in Blender and exported as node "helloKitty".
+  const kitty = model.getObjectByName('helloKitty') || null;
 
-  // Spinning rear fan blades (separate GLB node, axis = local Z).
-  const fanBlades = model.getObjectByName('fan_rear_blades');
-  if (fanBlades) {
-    fanBlades.traverse((o) => {
+  // Spinning fan blades (separate GLB nodes with origins at their hubs).
+  // Rear fan spins around local Z; front intake fans (facing -X) around local X.
+  const fans = [];
+  const rearBlades = model.getObjectByName('fan_rear_blades');
+  if (rearBlades) fans.push({ node: rearBlades, axis: 'z', speed: 1.6 });
+  for (const [name, speed] of [['fan_front_blades_0', 1.15], ['fan_front_blades_1', 1.3]]) {
+    const node = model.getObjectByName(name);
+    if (node) fans.push({ node, axis: 'x', speed });
+  }
+  for (const f of fans) {
+    f.node.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = false;
         o.receiveShadow = false;
@@ -320,7 +233,7 @@ export async function createPcTower() {
   function update(time, dt) {
     const step = Math.min(dt, 0.05);
 
-    // RGB rings, RAM bars and radiator edge.
+    // RGB rings (rear fan, front intake fans, pump), RAM bars.
     for (const entry of rgbEntries) {
       const hue = (time * 0.075 + entry.phase) % 1;
       entry.mat.color.setHSL(hue, 0.85, 0.55);
@@ -330,8 +243,8 @@ export async function createPcTower() {
     // Flowing rainbow strip on the GPU.
     rainbowTex.offset.x = (rainbowTex.offset.x - step * 0.18) % 1;
 
-    // Rear fan blades.
-    if (fanBlades) fanBlades.rotation.z -= 1.6 * step;
+    // Spinning fan blades.
+    for (const f of fans) f.node.rotation[f.axis] -= f.speed * step;
 
     // Soft halos follow the RGB palette.
     const rearHue = (time * 0.075 + 0.15) % 1;
