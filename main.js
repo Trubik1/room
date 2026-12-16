@@ -109,7 +109,7 @@ scene.add(bed.group);
 const desk = createDeskAndSetup();
 scene.add(desk.group);
 
-const tower = createPcTower();
+const tower = await createPcTower();
 scene.add(tower.group);
 
 const characters = createCharacters({ mug: desk.mug });
