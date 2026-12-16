@@ -7,7 +7,11 @@ import { createBed } from './bed.js';
 import { createDeskAndSetup } from './deskAndSetup.js';
 import { createPcTower, TOWER_INFO } from './pcTower.js';
 import { createCharacters } from './characters.js';
+import { createAtmosphere, MOODS } from './atmosphere.js';
 import { ROOM, DESK, clamp } from './utils.js';
+
+const query = new URLSearchParams(window.location.search);
+const initialMood = MOODS.includes(query.get('mood')) ? query.get('mood') : 'day';
 
 /* ------------------------------------------------------------------ */
 /*  Renderer                                                           */
@@ -249,6 +253,54 @@ controls.addEventListener('start', () => { viewTouched = true; });
 applyHomeView();
 
 /* ------------------------------------------------------------------ */
+/*  Atmosphere / time-of-day scenarios                                 */
+/* ------------------------------------------------------------------ */
+
+const atmosphere = createAtmosphere({
+  scene,
+  renderer,
+  room,
+  desk,
+  initialMood,
+  lights: {
+    hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow,
+  },
+});
+
+const MOOD_THEME = {
+  day: '#eadccf',
+  sunset: '#d9a79b',
+  night: '#111830',
+  rain: '#93a5b4',
+};
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+const moodButtons = [...document.querySelectorAll('.mood-btn')];
+
+function applyMoodUI(mood) {
+  document.body.dataset.mood = mood;
+  for (const btn of moodButtons) {
+    btn.setAttribute('aria-pressed', btn.dataset.mood === mood ? 'true' : 'false');
+  }
+  themeMeta?.setAttribute('content', MOOD_THEME[mood] || MOOD_THEME.day);
+}
+
+function chooseMood(mood) {
+  if (!MOODS.includes(mood)) return;
+  atmosphere.setScenario(mood);
+  applyMoodUI(mood);
+}
+
+for (const btn of moodButtons) {
+  btn.addEventListener('click', () => chooseMood(btn.dataset.mood));
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const idx = ['1', '2', '3', '4'].indexOf(e.key);
+  if (idx !== -1) chooseMood(MOODS[idx]);
+});
+applyMoodUI(initialMood);
+
+/* ------------------------------------------------------------------ */
 /*  UI niceties                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -275,7 +327,7 @@ window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 
 // Optional ?t=6.0 starts the clock at a given moment, ?freeze=1 holds it there
 // (both are handy for checking the coffee sip frame by frame).
-const params = new URLSearchParams(window.location.search);
+const params = query;
 const timeParam = Number.parseFloat(params.get('t'));
 const freezeTime = params.get('freeze') === '1';
 let elapsed = Number.isFinite(timeParam) ? Math.max(0, timeParam) : 0;
@@ -294,12 +346,8 @@ function animate() {
   characters.update(elapsed, dt);
   desk.update(elapsed, dt);
   tower.update(elapsed, dt);
+  atmosphere.update(dt, elapsed);
   room.update(elapsed, dt);
-
-  // Subtle breathing of the practical screen glow.
-  screenGlow.intensity = 5.0 + Math.sin(elapsed * 1.1) * 0.3;
-  pcGlow.intensity = 2.5 + Math.sin(elapsed * 0.9 + 1.2) * 0.3;
-  fairyGlow.intensity = 1.2 + Math.sin(elapsed * 0.8) * 0.07;
 
   renderer.render(scene, camera);
 
@@ -313,4 +361,4 @@ function animate() {
 animate();
 
 // Small debugging handle for tinkering in the browser console.
-window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow } };
+window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, atmosphere, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow } };

@@ -632,6 +632,83 @@ function createChair() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Small mushroom desk lamp (glows in the evening / at night)         */
+/* ------------------------------------------------------------------ */
+
+function createMushroomLamp() {
+  const group = new THREE.Group();
+  group.name = 'deskLamp';
+  group.position.set(3.42, DESK.topY, -1.54);
+
+  const ceramic = standard(0xf1e6d6, { roughness: 0.5 });
+  const brass = standard(0xc7a36b, { roughness: 0.34, metalness: 0.65 });
+  const base = new THREE.Mesh(
+    new THREE.LatheGeometry([
+      new THREE.Vector2(0.105, 0),
+      new THREE.Vector2(0.125, 0.02),
+      new THREE.Vector2(0.12, 0.07),
+      new THREE.Vector2(0.085, 0.125),
+      new THREE.Vector2(0.055, 0.16),
+      new THREE.Vector2(0.05, 0.23),
+      new THREE.Vector2(0, 0.23),
+    ], 28),
+    ceramic
+  );
+  group.add(base);
+  const collar = cylinder(0.052, 0.056, 0.03, brass, 20);
+  collar.position.y = 0.24;
+  group.add(collar);
+
+  const shadeMat = new THREE.MeshStandardMaterial({
+    color: 0xfff2df,
+    roughness: 0.82,
+    metalness: 0,
+    emissive: 0xffb45e,
+    emissiveIntensity: 0,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.97,
+  });
+  const shade = new THREE.Mesh(
+    new THREE.SphereGeometry(0.185, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    shadeMat
+  );
+  shade.position.y = 0.36;
+  shade.castShadow = false;
+  group.add(shade);
+  const rimY = 0.36 + Math.cos(Math.PI * 0.58) * 0.185;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.012, 8, 36), brass);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = rimY;
+  group.add(rim);
+
+  const glowMat = new THREE.SpriteMaterial({
+    map: createGlowTexture(),
+    color: 0xffbf76,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  const glow = new THREE.Sprite(glowMat);
+  glow.scale.set(1.05, 1.05, 1);
+  glow.position.y = 0.35;
+  glow.renderOrder = 3;
+  group.add(glow);
+
+  const light = new THREE.PointLight(0xffbf76, 0, 4.2, 2.0);
+  light.position.set(0, 0.33, 0);
+  group.add(light);
+
+  applyShadows(group, true, true);
+  shade.castShadow = false;
+  rim.castShadow = false;
+
+  return { group, shadeMat, glowMat, light };
+}
+
+/* ------------------------------------------------------------------ */
 /*  Cozy desk styling: headphones, books, succulent                   */
 /* ------------------------------------------------------------------ */
 
@@ -771,6 +848,9 @@ export function createDeskAndSetup() {
   const decor = createDeskDecor();
   group.add(decor);
 
+  const lamp = createMushroomLamp();
+  group.add(lamp.group);
+
   const mug = createMug();
   group.add(mug);
 
@@ -788,6 +868,7 @@ export function createDeskAndSetup() {
     mug,
     steam,
     monitors,
+    lamp,
     update(time, dt) {
       // Fade steam smoothly as the mug leaves / returns to its coaster spot.
       const target = clamp(mug.userData.steamAmount ?? 0, 0, 1);

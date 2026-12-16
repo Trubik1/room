@@ -459,33 +459,13 @@ export function createRugTexture() {
 /*  Window sky                                                         */
 /* ------------------------------------------------------------------ */
 
-export function createSkyTexture() {
+export function createSkyTexture(mood = 'day') {
   return makeCanvasTexture(1024, 1024, (ctx, W, H) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0.0, '#7fb5e6');
-    sky.addColorStop(0.38, '#a9d1ee');
-    sky.addColorStop(0.68, '#f6dfc4');
-    sky.addColorStop(1.0, '#ffd0a3');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    // Warm low sun with concentric halos.
-    const sx = W * 0.66;
-    const sy = H * 0.63;
-    for (let i = 5; i >= 1; i--) {
-      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 70 + i * 55);
-      g.addColorStop(0, `rgba(255, 239, 204, ${0.16 + 0.05 * i})`);
-      g.addColorStop(1, 'rgba(255, 226, 180, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    }
-    circle(ctx, sx, sy, 58, '#fff3d4');
-
-    // Stylised soft clouds.
-    const cloud = (x, y, s, alpha) => {
+    const rand = seeded(mood.length * 173 + 29);
+    const cloud = (x, y, s, alpha, color = '#ffffff') => {
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.ellipse(x, y, 92 * s, 28 * s, 0, 0, Math.PI * 2);
       ctx.ellipse(x - 52 * s, y + 8 * s, 52 * s, 20 * s, 0, 0, Math.PI * 2);
@@ -494,11 +474,6 @@ export function createSkyTexture() {
       ctx.fill();
       ctx.restore();
     };
-    cloud(W * 0.28, H * 0.24, 1.25, 0.72);
-    cloud(W * 0.76, H * 0.33, 0.9, 0.58);
-    cloud(W * 0.44, H * 0.45, 0.72, 0.42);
-
-    // Distant pastel hills.
     const hill = (yBase, amplitude, color, offset) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -511,9 +486,188 @@ export function createSkyTexture() {
       ctx.closePath();
       ctx.fill();
     };
+    const stars = (count) => {
+      for (let i = 0; i < count; i++) {
+        const x = rand() * W;
+        const y = rand() * H * 0.74;
+        const r = 0.8 + rand() * 1.9;
+        ctx.save();
+        ctx.globalAlpha = 0.35 + rand() * 0.6;
+        circle(ctx, x, y, r, rand() > 0.75 ? '#cfe0ff' : '#fff6df');
+        if (r > 2.2) {
+          ctx.globalAlpha *= 0.35;
+          circle(ctx, x, y, r * 3.2, '#bcd2ff');
+        }
+        ctx.restore();
+      }
+    };
+    const village = (wall, roof, windowColor, glow, lit) => {
+      const houses = [
+        [0.08, 0.845, 0.105, 0.075, 0.05],
+        [0.2, 0.83, 0.085, 0.09, 0.055],
+        [0.31, 0.85, 0.12, 0.062, 0.045],
+        [0.45, 0.832, 0.09, 0.082, 0.05],
+        [0.56, 0.848, 0.11, 0.064, 0.042],
+        [0.69, 0.828, 0.095, 0.09, 0.055],
+        [0.8, 0.846, 0.12, 0.068, 0.045],
+        [0.92, 0.836, 0.085, 0.08, 0.05],
+      ];
+      for (const [xf, yf, wf, hf, rf] of houses) {
+        const x = W * xf;
+        const baseY = H * yf;
+        const bw = W * wf;
+        const bh = H * hf;
+        const rh = H * rf;
+        ctx.fillStyle = wall;
+        ctx.fillRect(x, baseY - bh, bw, bh);
+        ctx.fillStyle = roof;
+        ctx.beginPath();
+        ctx.moveTo(x - 10, baseY - bh);
+        ctx.lineTo(x + bw / 2, baseY - bh - rh);
+        ctx.lineTo(x + bw + 10, baseY - bh);
+        ctx.closePath();
+        ctx.fill();
+        if (lit) {
+          const cols = bw > 95 ? 2 : 1;
+          for (let c = 0; c < cols; c++) {
+            const wx = x + bw * (cols === 1 ? 0.5 : 0.3 + c * 0.4);
+            const wy = baseY - bh * 0.55;
+            ctx.save();
+            ctx.shadowColor = glow;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = windowColor;
+            ctx.fillRect(wx - 9, wy - 12, 18, 24);
+            ctx.restore();
+          }
+        }
+      }
+    };
+
+    if (mood === 'night') {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0.0, '#070d24');
+      sky.addColorStop(0.45, '#101c42');
+      sky.addColorStop(0.78, '#1b2c5a');
+      sky.addColorStop(1.0, '#2a3d6e');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+      stars(170);
+
+      // Full moon with soft halo and craters.
+      const mx = W * 0.68;
+      const my = H * 0.27;
+      for (let i = 5; i >= 1; i--) {
+        const g = ctx.createRadialGradient(mx, my, 0, mx, my, 60 + i * 46);
+        g.addColorStop(0, `rgba(210, 226, 255, ${0.1 + 0.035 * i})`);
+        g.addColorStop(1, 'rgba(170, 200, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      circle(ctx, mx, my, 54, '#f4f0db');
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      circle(ctx, mx - 16, my - 12, 13, '#b8b6a6');
+      circle(ctx, mx + 18, my + 8, 9, '#b8b6a6');
+      circle(ctx, mx - 4, my + 22, 7, '#b8b6a6');
+      ctx.restore();
+
+      cloud(W * 0.2, H * 0.34, 1.15, 0.42, '#263765');
+      cloud(W * 0.72, H * 0.47, 0.9, 0.34, '#22325e');
+      cloud(W * 0.42, H * 0.56, 0.78, 0.26, '#1d2c56');
+
+      hill(H * 0.78, 34, '#162447', 0.5);
+      village('#16213b', '#101a30', '#ffd685', '#ffb95e', true);
+      hill(H * 0.855, 28, '#0e1730', 2.1);
+      hill(H * 0.91, 22, '#070d1e', 4.0);
+      return;
+    }
+
+    if (mood === 'sunset') {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0.0, '#3f4c8f');
+      sky.addColorStop(0.3, '#8d5590');
+      sky.addColorStop(0.58, '#e37a6c');
+      sky.addColorStop(0.82, '#ffb26e');
+      sky.addColorStop(1.0, '#ffd39b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+      stars(26);
+
+      // Low golden sun.
+      const sx = W * 0.64;
+      const sy = H * 0.745;
+      for (let i = 5; i >= 1; i--) {
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 80 + i * 58);
+        g.addColorStop(0, `rgba(255, 226, 170, ${0.2 + 0.055 * i})`);
+        g.addColorStop(1, 'rgba(255, 170, 120, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+      circle(ctx, sx, sy, 76, '#ffe4b0');
+
+      cloud(W * 0.25, H * 0.26, 1.25, 0.66, '#ffc7b4');
+      cloud(W * 0.76, H * 0.36, 0.95, 0.56, '#f7a8a0');
+      cloud(W * 0.46, H * 0.5, 0.8, 0.44, '#ffd0b0');
+
+      hill(H * 0.775, 34, '#7c5f83', 0.5);
+      village('#5a4568', '#3e304f', '#ffe0a0', '#ffb86b', true);
+      hill(H * 0.86, 28, '#5a4568', 2.1);
+      hill(H * 0.915, 22, '#3d3150', 4.0);
+      return;
+    }
+
+    if (mood === 'rain') {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0.0, '#4f5d6d');
+      sky.addColorStop(0.4, '#6c7c8c');
+      sky.addColorStop(0.75, '#8d9ba7');
+      sky.addColorStop(1.0, '#a7b3bb');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Layered storm clouds.
+      cloud(W * 0.18, H * 0.2, 1.6, 0.7, '#3f4c5a');
+      cloud(W * 0.58, H * 0.16, 1.8, 0.6, '#465463');
+      cloud(W * 0.88, H * 0.3, 1.3, 0.65, '#3a4755');
+      cloud(W * 0.35, H * 0.38, 1.35, 0.45, '#7c8b99');
+      cloud(W * 0.72, H * 0.46, 1.05, 0.35, '#93a1ad');
+
+      // Distant misty hills and a sleepy village.
+      hill(H * 0.78, 30, '#718387', 0.5);
+      village('#4c5a68', '#333f4b', '#ffe2ab', '#ffca82', true);
+      hill(H * 0.86, 26, '#55666c', 2.1);
+      hill(H * 0.915, 22, '#405157', 4.0);
+      return;
+    }
+
+    // Default: bright day.
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0.0, '#7fb5e6');
+    sky.addColorStop(0.38, '#a9d1ee');
+    sky.addColorStop(0.68, '#f6dfc4');
+    sky.addColorStop(1.0, '#ffd0a3');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    const sx = W * 0.66;
+    const sy = H * 0.63;
+    for (let i = 5; i >= 1; i--) {
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 70 + i * 55);
+      g.addColorStop(0, `rgba(255, 239, 204, ${0.16 + 0.05 * i})`);
+      g.addColorStop(1, 'rgba(255, 226, 180, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    circle(ctx, sx, sy, 58, '#fff3d4');
+
+    cloud(W * 0.28, H * 0.24, 1.25, 0.72);
+    cloud(W * 0.76, H * 0.33, 0.9, 0.58);
+    cloud(W * 0.44, H * 0.45, 0.72, 0.42);
+
     hill(H * 0.78, 34, '#b9c9b2', 0.5);
-    hill(H * 0.84, 28, '#9bb49c', 2.1);
-    hill(H * 0.9, 22, '#89a58e', 4.0);
+    village('#d9cfbf', '#c99a83', '#fff1cf', '#ffe2a6', false);
+    hill(H * 0.855, 28, '#9bb49c', 2.1);
+    hill(H * 0.91, 22, '#89a58e', 4.0);
   }, { anisotropy: 8 });
 }
 

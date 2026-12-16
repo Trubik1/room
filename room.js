@@ -744,6 +744,7 @@ function createStringLights() {
   }));
   glow.renderOrder = 3;
   g.add(glow);
+  g.userData.handle = { bulbMat, glowMat: glow.material, capMat };
   return g;
 }
 
@@ -867,14 +868,62 @@ function createBackWindow(curtainMeshes) {
   const sill = roundedBox(openW + 0.32, 0.07, 0.24, 0.022, standard(COLORS.trim, { roughness: 0.55 }));
   sill.position.set(xc, W.y0 - 0.04, innerZ + 0.07);
   g.add(sill);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.25), new THREE.MeshBasicMaterial({ map: createSkyTexture(), toneMapped: false }));
-  sky.position.set(xc, yc + 0.06, innerZ - ROOM.wallThickness - 0.24);
-  g.add(sky);
+  // Two stacked sky planes let the atmosphere crossfade between moods.
+  const skyGeo = new THREE.PlaneGeometry(3.2, 3.25);
+  const skyMatA = new THREE.MeshBasicMaterial({ map: createSkyTexture('day'), toneMapped: false, depthWrite: false });
+  const skyMatB = new THREE.MeshBasicMaterial({ map: skyMatA.map, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
+  const skyA = new THREE.Mesh(skyGeo, skyMatA);
+  skyA.position.set(xc, yc + 0.06, innerZ - ROOM.wallThickness - 0.24);
+  const skyB = new THREE.Mesh(skyGeo, skyMatB);
+  skyB.position.set(xc, yc + 0.06, innerZ - ROOM.wallThickness - 0.232);
+  skyB.renderOrder = 0;
+  skyA.name = 'windowSky';
+  skyB.name = 'windowSky';
+  g.add(skyA, skyB);
+
+  // Animated rain streaks between the glass and the sky (only shown in rain).
+  const dropCount = 88;
+  const drops = [];
+  const rainPositions = new Float32Array(dropCount * 6);
+  for (let i = 0; i < dropCount; i++) {
+    drops.push({
+      x: W.x0 + 0.06 + Math.random() * (openW - 0.12),
+      z: innerZ - ROOM.wallThickness - 0.05 - Math.random() * 0.1,
+      phase: Math.random() * (openH + 0.4),
+      speed: 1.65 + Math.random() * 1.35,
+      len: 0.11 + Math.random() * 0.11,
+    });
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  const rainMat = new THREE.LineBasicMaterial({ color: 0xd2e4f6, transparent: true, opacity: 0, depthWrite: false });
+  const rain = new THREE.LineSegments(rainGeo, rainMat);
+  rain.frustumCulled = false;
+  rain.visible = false;
+  rain.renderOrder = 0;
+  rain.name = 'windowRain';
+  g.add(rain);
+  const rainTop = W.y1 + 0.05;
+  const rainSpan = openH + 0.5;
+  const updateRain = (time) => {
+    if (!rain.visible) return;
+    const arr = rainGeo.attributes.position.array;
+    for (let i = 0; i < dropCount; i++) {
+      const d = drops[i];
+      const y = rainTop - ((time * d.speed + d.phase) % rainSpan);
+      const o = i * 6;
+      arr[o] = d.x; arr[o + 1] = y; arr[o + 2] = d.z;
+      arr[o + 3] = d.x + 0.018; arr[o + 4] = y - d.len; arr[o + 5] = d.z;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  };
+
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(openW - 0.1, openH - 0.13), new THREE.MeshPhysicalMaterial({
     color: 0xcfe8ff, transparent: true, opacity: 0.18, roughness: 0.04, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide,
   }));
   glass.position.set(xc, yc, innerZ - 0.13);
   glass.renderOrder = 1;
+  glass.name = 'windowGlass';
   g.add(glass);
   const rodX = 3.1;
   const rodZ = innerZ + 0.2;
@@ -909,7 +958,12 @@ function createBackWindow(curtainMeshes) {
     g.add(r);
   }
   applyShadows(g, true, true);
-  sky.castShadow = false; sky.receiveShadow = false; glass.castShadow = false; glass.receiveShadow = false;
+  skyA.castShadow = false; skyA.receiveShadow = false;
+  skyB.castShadow = false; skyB.receiveShadow = false;
+  glass.castShadow = false; glass.receiveShadow = false;
+  rain.castShadow = false; rain.receiveShadow = false;
+  g.userData.sky = { a: skyA, b: skyB, matA: skyMatA, matB: skyMatB };
+  g.userData.rain = { mesh: rain, mat: rainMat, update: updateRain };
   return g;
 }
 
@@ -990,6 +1044,7 @@ export function createRoom() {
   group.add(plant);
   const stringLights = createStringLights();
   group.add(stringLights);
+  const stringLightsHandle = stringLights.userData.handle;
   group.add(createWallClock());
   group.add(createSlippers());
 
@@ -1002,13 +1057,25 @@ export function createRoom() {
   stringLights.traverse((o) => {
     if (o.isMesh || o.isPoints) o.castShadow = false;
   });
+  windowGroup.traverse((o) => {
+    if (o.name === 'windowSky' || o.name === 'windowGlass' || o.name === 'windowRain') {
+      o.castShadow = false;
+      o.receiveShadow = false;
+    }
+  });
+  const skyHandle = windowGroup.userData.sky;
+  const rainHandle = windowGroup.userData.rain;
 
   return {
     group,
     floor,
     window: windowGroup,
+    sky: skyHandle,
+    rain: rainHandle,
+    stringLights: stringLightsHandle,
     update(time) {
       updateCurtains(curtainMeshes, time);
+      rainHandle.update(time);
     },
   };
 }

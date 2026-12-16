@@ -14,6 +14,67 @@
       --ink-soft: #8a7668;
       --paper: rgba(255, 249, 242, 0.72);
       --paper-line: rgba(255, 255, 255, 0.78);
+      --hint-ink: #6c5749;
+      --credit: rgba(96, 75, 62, 0.6);
+      --ctrl-bg: rgba(255, 249, 242, 0.72);
+      --ctrl-line: rgba(255, 255, 255, 0.78);
+      --ctrl-ink: #6c5749;
+      --ctrl-hover: rgba(217, 119, 87, 0.12);
+      --ctrl-active-bg: #d97757;
+      --ctrl-active-ink: #fff8f1;
+      --ctrl-shadow: rgba(91, 62, 42, 0.12);
+      --bg1: #fbf5ed;
+      --bg2: #efe3d7;
+      --bg3: #dcc9b9;
+      --bg4: #cdb6a5;
+    }
+
+    body[data-mood="sunset"] {
+      --ink: #4b2f38;
+      --ink-soft: #8b6268;
+      --paper: rgba(255, 241, 234, 0.7);
+      --paper-line: rgba(255, 255, 255, 0.6);
+      --hint-ink: #6f4a52;
+      --credit: rgba(85, 52, 64, 0.62);
+      --ctrl-bg: rgba(255, 241, 234, 0.68);
+      --ctrl-line: rgba(255, 255, 255, 0.55);
+      --ctrl-ink: #6f4a52;
+      --ctrl-hover: rgba(255, 255, 255, 0.25);
+      --ctrl-active-bg: #b65f67;
+      --ctrl-active-ink: #fff7f2;
+      --ctrl-shadow: rgba(80, 40, 55, 0.16);
+    }
+
+    body[data-mood="night"] {
+      --ink: #f2e9df;
+      --ink-soft: #b5b2c9;
+      --paper: rgba(23, 30, 54, 0.62);
+      --paper-line: rgba(255, 255, 255, 0.15);
+      --hint-ink: #ddd8e8;
+      --credit: rgba(220, 218, 238, 0.72);
+      --ctrl-bg: rgba(23, 30, 54, 0.64);
+      --ctrl-line: rgba(255, 255, 255, 0.14);
+      --ctrl-ink: #d9d5e8;
+      --ctrl-hover: rgba(255, 255, 255, 0.1);
+      --ctrl-active-bg: #ffbe78;
+      --ctrl-active-ink: #2a2236;
+      --ctrl-shadow: rgba(0, 0, 0, 0.35);
+    }
+
+    body[data-mood="rain"] {
+      --ink: #2f3c47;
+      --ink-soft: #66737f;
+      --paper: rgba(241, 246, 250, 0.68);
+      --paper-line: rgba(255, 255, 255, 0.6);
+      --hint-ink: #4c5a66;
+      --credit: rgba(52, 68, 82, 0.6);
+      --ctrl-bg: rgba(241, 246, 250, 0.68);
+      --ctrl-line: rgba(255, 255, 255, 0.55);
+      --ctrl-ink: #4c5a66;
+      --ctrl-hover: rgba(255, 255, 255, 0.25);
+      --ctrl-active-bg: #55708a;
+      --ctrl-active-ink: #f4f9fd;
+      --ctrl-shadow: rgba(35, 50, 65, 0.18);
     }
 
     * {
@@ -26,7 +87,7 @@
       overflow: hidden;
       width: 100%;
       height: 100%;
-      background: #eadccf;
+      background: var(--bg4);
       overscroll-behavior: none;
     }
 
@@ -35,7 +96,8 @@
       color: var(--ink);
       font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
       background:
-        radial-gradient(125% 120% at 52% 28%, #fbf5ed 0%, #efe3d7 42%, #dcc9b9 78%, #cdb6a5 100%);
+        radial-gradient(125% 120% at 52% 28%, var(--bg1) 0%, var(--bg2) 42%, var(--bg3) 78%, var(--bg4) 100%);
+      transition: color 0.5s ease;
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -114,6 +176,76 @@
       font-size: 12px;
       color: var(--ink-soft);
       letter-spacing: 0.02em;
+      transition: color 0.5s ease;
+    }
+
+    .mood-switch {
+      position: fixed;
+      top: calc(22px + env(safe-area-inset-top, 0px));
+      right: calc(26px + env(safe-area-inset-right, 0px));
+      z-index: 4;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 5px;
+      border-radius: 999px;
+      border: 1px solid var(--ctrl-line);
+      background: var(--ctrl-bg);
+      box-shadow: 0 10px 28px var(--ctrl-shadow);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: background 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease;
+    }
+
+    .mood-btn {
+      appearance: none;
+      border: 0;
+      margin: 0;
+      background: transparent;
+      color: var(--ctrl-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px 7px 10px;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.35s ease, color 0.35s ease, box-shadow 0.35s ease, transform 0.2s ease;
+    }
+
+    .mood-btn svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .mood-btn:hover {
+      background: var(--ctrl-hover);
+    }
+
+    .mood-btn:active {
+      transform: scale(0.96);
+    }
+
+    .mood-btn[aria-pressed="true"] {
+      background: var(--ctrl-active-bg);
+      color: var(--ctrl-active-ink);
+      box-shadow: 0 4px 12px var(--ctrl-shadow);
+    }
+
+    .mood-btn:focus-visible {
+      outline: 2px solid var(--ctrl-active-bg);
+      outline-offset: 2px;
     }
 
     .hint {
@@ -128,14 +260,14 @@
       border-radius: 999px;
       border: 1px solid var(--paper-line);
       background: var(--paper);
-      box-shadow: 0 10px 28px rgba(91, 62, 42, 0.12);
+      box-shadow: 0 10px 28px var(--ctrl-shadow);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       font-size: 12.5px;
       line-height: 1;
-      color: #6c5749;
+      color: var(--hint-ink);
       pointer-events: none;
-      transition: opacity 0.6s ease, transform 0.6s ease;
+      transition: opacity 0.6s ease, transform 0.6s ease, background 0.5s ease, border-color 0.5s ease, color 0.5s ease;
     }
 
     .hint.is-hidden {
@@ -154,7 +286,7 @@
     .hint kbd {
       font: inherit;
       font-weight: 600;
-      color: #4a3b32;
+      color: var(--ink);
     }
 
     .hint-set {
@@ -192,8 +324,9 @@
       z-index: 3;
       font-size: 11.5px;
       letter-spacing: 0.06em;
-      color: rgba(96, 75, 62, 0.6);
+      color: var(--credit);
       pointer-events: none;
+      transition: color 0.5s ease;
     }
 
     .loader {
@@ -363,6 +496,42 @@
       }
     }
 
+    @media (max-width: 720px) {
+      .mood-switch {
+        top: calc(16px + env(safe-area-inset-top, 0px));
+        right: calc(14px + env(safe-area-inset-right, 0px));
+        padding: 4px;
+      }
+
+      .mood-btn {
+        width: 34px;
+        height: 34px;
+        padding: 0;
+      }
+
+      .mood-btn span {
+        display: none;
+      }
+    }
+
+    @media (max-height: 520px) {
+      .mood-switch {
+        top: calc(9px + env(safe-area-inset-top, 0px));
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        padding: 4px;
+      }
+
+      .mood-btn {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+      }
+
+      .mood-btn span {
+        display: none;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .loader-cup,
       .steam i {
@@ -390,6 +559,25 @@
       <span>комната-диорама · three.js</span>
     </div>
   </header>
+
+  <nav class="mood-switch" id="moodSwitch" aria-label="Время суток">
+    <button type="button" class="mood-btn" data-mood="day" title="День (1)" aria-label="День" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+      <span>День</span>
+    </button>
+    <button type="button" class="mood-btn" data-mood="sunset" title="Закат (2)" aria-label="Закат" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v3M5.2 9.2l2 2M18.8 9.2l-2 2M2.5 21h19"/></svg>
+      <span>Закат</span>
+    </button>
+    <button type="button" class="mood-btn" data-mood="night" title="Ночь (3)" aria-label="Ночь" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/><path d="M17.5 4.2v2M16.5 5.2h2"/></svg>
+      <span>Ночь</span>
+    </button>
+    <button type="button" class="mood-btn" data-mood="rain" title="Дождь (4)" aria-label="Дождь" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.4 1.6A3.6 3.6 0 0 1 17.5 15H7Z"/><path d="M8.5 18.2l-1 2.4M13 18.2l-1 2.4M17.5 18.2l-1 2.4"/></svg>
+      <span>Дождь</span>
+    </button>
+  </nav>
 
   <div class="hint" id="hint" aria-hidden="true">
     <span class="hint-dot"></span>
