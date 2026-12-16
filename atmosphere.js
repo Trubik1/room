@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createSkyTexture, clamp } from './utils.js';
+import { createSkyTexture } from './utils.js';
 
 /* ------------------------------------------------------------------ */
 /*  Time-of-day / weather scenarios                                    */
@@ -17,7 +17,6 @@ const SCENARIOS = {
     side: 2.4,
     pc: 2.5,
     bar: 0.55,
-    fairy: 0,
     lamp: 0,
     rain: 0,
     exposure: 1.1,
@@ -35,7 +34,6 @@ const SCENARIOS = {
     side: 2.4,
     pc: 2.8,
     bar: 0.8,
-    fairy: 0.7,
     lamp: 0.55,
     rain: 0,
     exposure: 1.08,
@@ -53,7 +51,6 @@ const SCENARIOS = {
     side: 3.0,
     pc: 3.4,
     bar: 1.0,
-    fairy: 1,
     lamp: 1,
     rain: 0,
     exposure: 1.06,
@@ -71,7 +68,6 @@ const SCENARIOS = {
     side: 2.8,
     pc: 3.0,
     bar: 0.9,
-    fairy: 0.6,
     lamp: 0.65,
     rain: 1,
     exposure: 1.0,
@@ -84,7 +80,7 @@ export const MOODS = ['day', 'sunset', 'night', 'rain'];
 
 const NUM_KEYS = [
   'sunInt', 'hemiInt', 'ambientInt', 'bounceInt', 'windowFillInt',
-  'screen', 'side', 'pc', 'bar', 'fairy', 'lamp', 'rain', 'exposure', 'env',
+  'screen', 'side', 'pc', 'bar', 'lamp', 'rain', 'exposure', 'env',
 ];
 
 function makeState(def) {
@@ -105,7 +101,6 @@ function makeState(def) {
     side: def.side,
     pc: def.pc,
     bar: def.bar,
-    fairy: def.fairy,
     lamp: def.lamp,
     rain: def.rain,
     exposure: def.exposure,
@@ -127,10 +122,6 @@ function copyState(dst, src) {
   for (const key of NUM_KEYS) dst[key] = src[key];
   dst.sky = src.sky;
 }
-
-const _color = new THREE.Color();
-const BULB_OFF = new THREE.Color(0xcbb9a0);
-const BULB_ON = new THREE.Color(0xffd08a);
 
 export function createAtmosphere({
   scene,
@@ -185,16 +176,9 @@ export function createAtmosphere({
     lights.sideScreenGlow.intensity = cur.side + Math.sin(time * 0.7 + 2.0) * 0.1;
     lights.pcGlow.intensity = cur.pc + Math.sin(time * 0.9 + 1.2) * 0.28;
     lights.barGlow.intensity = 0.1 + cur.bar * 1.1 + Math.sin(time * 1.3) * 0.03;
-    lights.fairyGlow.intensity = 0.08 + cur.fairy * 2.0 + Math.sin(time * 0.8) * 0.055 * cur.fairy;
 
     renderer.toneMappingExposure = cur.exposure;
     scene.environmentIntensity = cur.env;
-
-    // String light bulbs: pale glass by day, glowing amber when lit.
-    const sl = room.stringLights;
-    _color.copy(BULB_OFF).lerp(BULB_ON, clamp(cur.fairy, 0, 1));
-    sl.bulbMat.color.copy(_color);
-    sl.glowMat.opacity = 0.04 + cur.fairy * 0.5;
 
     // Mushroom desk lamp.
     const lamp = desk.lamp;

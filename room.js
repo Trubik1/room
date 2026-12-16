@@ -865,8 +865,8 @@ function createBackWindow(curtainMeshes) {
   const hBar = roundedBox(openW - 0.1, 0.046, 0.075, 0.012, trimMat);
   hBar.position.set(xc, yc, mulZ);
   g.add(vTop, vBot, hBar);
-  const sill = roundedBox(openW + 0.32, 0.07, 0.24, 0.022, standard(COLORS.trim, { roughness: 0.55 }));
-  sill.position.set(xc, W.y0 - 0.04, innerZ + 0.07);
+  const sill = roundedBox(openW + 0.18, 0.065, 0.17, 0.02, standard(COLORS.trim, { roughness: 0.55 }));
+  sill.position.set(xc, W.y0 - 0.038, innerZ + 0.05);
   g.add(sill);
   // Two stacked sky planes let the atmosphere crossfade between moods.
   const skyGeo = new THREE.PlaneGeometry(3.2, 3.25);
@@ -925,45 +925,170 @@ function createBackWindow(curtainMeshes) {
   glass.renderOrder = 1;
   glass.name = 'windowGlass';
   g.add(glass);
-  const rodX = 3.1;
-  const rodZ = innerZ + 0.2;
-  const rod = cylinder(0.028, 0.028, rodX, brassMat, 18);
-  rod.rotation.z = Math.PI / 2;
-  rod.position.set(xc, 4.24, rodZ);
-  g.add(rod);
-  for (const x of [xc - rodX / 2, xc + rodX / 2]) {
-    const f = sphere(0.058, brassMat, 18, 12);
-    f.position.set(x, 4.24, rodZ);
-    g.add(f);
+  // White double curtain rods: sheer on the inner rod, drapes on the outer one.
+  // Both sit well in front of the sill so the fabric never touches it.
+  const whiteMat = standard(0xf7f4ef, { roughness: 0.45 });
+  const outerRod = { y: 4.34, z: innerZ + 0.35 };
+  const innerRod = { y: 4.21, z: innerZ + 0.24 };
+  const rodSpan = 3.34;
+  const bracketXs = [xc - 1.38, xc, xc + 1.38];
+  for (const rodDef of [outerRod, innerRod]) {
+    const radius = rodDef === outerRod ? 0.024 : 0.02;
+    const rod = cylinder(radius, radius, rodSpan, whiteMat, 18);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(xc, rodDef.y, rodDef.z);
+    g.add(rod);
+    for (const sx of [-1, 1]) {
+      const finial = sphere(0.05, whiteMat, 18, 12);
+      finial.position.set(xc + sx * (rodSpan / 2 + 0.01), rodDef.y, rodDef.z);
+      g.add(finial);
+    }
+    for (const bx of bracketXs) {
+      const armLen = rodDef.z - innerZ + 0.03;
+      const arm = cylinder(0.016, 0.016, armLen, whiteMat, 12);
+      arm.rotation.x = Math.PI / 2;
+      arm.position.set(bx, rodDef.y, innerZ + armLen / 2 - 0.015);
+      g.add(arm);
+    }
   }
-  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x6f7279, roughness: 1, side: THREE.DoubleSide });
-  const sheerMat = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
-  const drapeY = 4.24 - 0.055 - 4.17 / 2;
-  const sheerY = 4.24 - 0.055 - 4.14 / 2;
+  for (const bx of bracketXs) {
+    const plate = roundedBox(0.075, 0.22, 0.028, 0.012, whiteMat, 4);
+    plate.position.set(bx, (outerRod.y + innerRod.y) / 2, innerZ + 0.014);
+    g.add(plate);
+  }
+
+  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x767a82, roughness: 1, side: THREE.DoubleSide });
+  const sheerMat = new THREE.MeshStandardMaterial({ color: 0xf8f6f1, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  // Short curtains: they end just below the sill instead of running to the floor.
+  const drapeTop = outerRod.y - 0.045;
+  const drapeH = drapeTop - 1.22;
+  const drapeY = drapeTop - drapeH / 2;
+  const sheerTop = innerRod.y - 0.035;
+  const sheerH = sheerTop - 1.30;
+  const sheerY = sheerTop - sheerH / 2;
   const curtains = [];
+  const ringGeo = new THREE.TorusGeometry(0.05, 0.011, 8, 18);
   for (const sx of [-1, 1]) {
-    const d = createCurtain({ width: 0.62, height: 4.17, pleats: 4, depth: 0.036, material: drapeMat });
-    d.position.set(xc + sx * 0.90, drapeY, rodZ - 0.02);
-    const sh = createCurtain({ width: 0.26, height: 4.14, pleats: 2, depth: 0.02, material: sheerMat, renderOrder: 2 });
-    sh.position.set(xc + sx * 0.66, sheerY, rodZ + 0.015);
+    const dCenterX = xc + sx * 1.03;
+    const d = createCurtain({ width: 0.56, height: drapeH, pleats: 4, depth: 0.034, material: drapeMat });
+    d.position.set(dCenterX, drapeY, outerRod.z);
+    const shCenterX = xc + sx * 0.78;
+    const sh = createCurtain({ width: 0.28, height: sheerH, pleats: 2, depth: 0.018, material: sheerMat, renderOrder: 2 });
+    sh.position.set(shCenterX, sheerY, innerRod.z);
     sh.castShadow = false;
     g.add(d, sh);
     curtains.push(d, sh);
+    for (let i = 0; i < 5; i++) {
+      const ring = new THREE.Mesh(ringGeo, whiteMat);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(dCenterX + (i - 2) * (0.56 / 4.6), outerRod.y - 0.028, outerRod.z);
+      g.add(ring);
+    }
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(ringGeo, whiteMat);
+      ring.rotation.y = Math.PI / 2;
+      ring.scale.setScalar(0.82);
+      ring.position.set(shCenterX + (i - 1) * (0.28 / 2.8), innerRod.y - 0.026, innerRod.z);
+      g.add(ring);
+    }
   }
   curtainMeshes.push(...curtains);
-  const ringGeo = new THREE.TorusGeometry(0.052, 0.012, 8, 18);
-  for (const sx of [-1, 1]) for (const off of [0.88, 0.98, 1.08, 1.18, 1.28, 1.38]) {
-    const r = new THREE.Mesh(ringGeo, brassMat);
-    r.position.set(xc + sx * off, 4.24, rodZ);
-    g.add(r);
-  }
   applyShadows(g, true, true);
+  for (const m of curtains) {
+    if (m.material === sheerMat) { m.castShadow = false; m.receiveShadow = false; }
+  }
   skyA.castShadow = false; skyA.receiveShadow = false;
   skyB.castShadow = false; skyB.receiveShadow = false;
   glass.castShadow = false; glass.receiveShadow = false;
   rain.castShadow = false; rain.receiveShadow = false;
   g.userData.sky = { a: skyA, b: skyB, matA: skyMatA, matB: skyMatB };
   g.userData.rain = { mesh: rain, mat: rainMat, update: updateRain };
+  return g;
+}
+
+function createShelfBook({ w, h, d, color, accent = null }) {
+  const g = new THREE.Group();
+  const cover = roundedBox(w, h, d, Math.min(0.016, w * 0.3), standard(color, { roughness: 0.74 }), 3);
+  cover.position.y = h / 2;
+  g.add(cover);
+  if (h > 0.08) {
+    const pages = box(Math.max(0.014, w - 0.014), 0.012, d - 0.022, standard(0xf1eadf, { roughness: 0.9 }));
+    pages.position.set(0, h - 0.001, 0.004);
+    pages.castShadow = false;
+    g.add(pages);
+  }
+  if (accent) {
+    const band = box(w * 0.2, h > 0.08 ? 0.032 : 0.012, 0.005, standard(accent, { roughness: 0.6 }));
+    band.position.set(w * 0.16, h * (h > 0.08 ? 0.72 : 0.5), d / 2 + 0.001);
+    band.castShadow = false;
+    g.add(band);
+  }
+  return g;
+}
+
+function createWallShelf() {
+  const g = new THREE.Group();
+  g.name = 'wallShelf';
+  const cx = 3.38;
+  const shelfY = 3.06;
+  const boardW = 1.22;
+  const boardD = 0.25;
+  const boardT = 0.055;
+  const woodMat = standard(0xc9a37f, { roughness: 0.6 });
+  const edgeMat = standard(0xb68d68, { roughness: 0.66 });
+  const whiteMat = standard(0xf7f4ef, { roughness: 0.5 });
+  const zBack = ROOM.back;
+  const zCenter = zBack + boardD / 2;
+
+  const board = roundedBox(boardW, boardT, boardD, 0.018, woodMat, 4);
+  board.position.set(cx, shelfY, zCenter);
+  g.add(board);
+  const lip = roundedBox(boardW, 0.045, 0.02, 0.008, edgeMat, 3);
+  lip.position.set(cx, shelfY + 0.046, zBack + 0.012);
+  g.add(lip);
+  for (const bx of [cx - 0.42, cx + 0.42]) {
+    const plate = roundedBox(0.045, 0.17, 0.022, 0.01, whiteMat, 3);
+    plate.position.set(bx, shelfY - 0.105, zBack + 0.012);
+    g.add(plate);
+    const arm = roundedBox(0.045, 0.032, boardD - 0.05, 0.01, whiteMat, 3);
+    arm.position.set(bx, shelfY - boardT / 2 - 0.016, zCenter - 0.008);
+    g.add(arm);
+  }
+
+  const topY = shelfY + boardT / 2;
+  const bookZ = zBack + 0.125;
+  const specs = [
+    { w: 0.052, h: 0.34, d: 0.17, color: 0x5c6f82, accent: 0xe6d7bd },
+    { w: 0.040, h: 0.29, d: 0.16, color: 0xd6c8b4, accent: 0x9b6b58 },
+    { w: 0.060, h: 0.36, d: 0.17, color: 0x9b6b58, accent: 0xf0e4d1 },
+    { w: 0.044, h: 0.31, d: 0.16, color: 0x6e8478, accent: 0xe6d7bd },
+    { w: 0.050, h: 0.33, d: 0.17, color: 0x8c7b6b, accent: null },
+    { w: 0.038, h: 0.27, d: 0.15, color: 0xe3d8c8, accent: 0x4c5a6c },
+    { w: 0.056, h: 0.35, d: 0.17, color: 0x4c5a6c, accent: 0xd9c59f },
+    { w: 0.045, h: 0.30, d: 0.16, color: 0xb07d5f, accent: 0xf0e4d1 },
+    { w: 0.048, h: 0.32, d: 0.16, color: 0x7c8a95, accent: 0xe6d7bd },
+  ];
+  let x = cx - boardW / 2 + 0.085;
+  for (const b of specs) {
+    const book = createShelfBook(b);
+    book.position.set(x + b.w / 2, topY, bookZ);
+    g.add(book);
+    x += b.w + 0.009;
+  }
+
+  // A small horizontal stack beside the row.
+  const flatSpecs = [
+    { w: 0.31, h: 0.05, d: 0.18, color: 0x6e8478, accent: 0xe9dfcd },
+    { w: 0.26, h: 0.044, d: 0.16, color: 0xd4c4ad, accent: 0x9b6b58 },
+  ];
+  let flatY = topY;
+  flatSpecs.forEach((b, i) => {
+    const book = createShelfBook(b);
+    book.position.set(cx + 0.28, flatY, bookZ + 0.006);
+    book.rotation.y = i === 0 ? 0.06 : -0.08;
+    g.add(book);
+    flatY += b.h + 0.002;
+  });
   return g;
 }
 
@@ -1032,7 +1157,7 @@ export function createRoom() {
   rightCap.position.set(rightCX, H + 0.0275, (rightCapStart + rightCapEnd) / 2);
   group.add(backCap, rightCap);
 
-  // Window, curtains, baseboards, gallery, rug, corner plant.
+  // Window, curtains, baseboards, gallery, rug and the wall shelf above the PC.
   const windowGroup = createBackWindow(curtainMeshes);
   group.add(windowGroup);
   group.add(createBaseboards());
@@ -1040,13 +1165,7 @@ export function createRoom() {
   group.add(gallery);
   const rug = createRug();
   group.add(rug);
-  const plant = createPlant();
-  group.add(plant);
-  const stringLights = createStringLights();
-  group.add(stringLights);
-  const stringLightsHandle = stringLights.userData.handle;
-  group.add(createWallClock());
-  group.add(createSlippers());
+  group.add(createWallShelf());
 
   applyShadows(group, true, true);
   floor.castShadow = false;
@@ -1054,9 +1173,6 @@ export function createRoom() {
   backCap.castShadow = false;
   rightCap.castShadow = false;
   floor.name = 'floor';
-  stringLights.traverse((o) => {
-    if (o.isMesh || o.isPoints) o.castShadow = false;
-  });
   windowGroup.traverse((o) => {
     if (o.name === 'windowSky' || o.name === 'windowGlass' || o.name === 'windowRain') {
       o.castShadow = false;
@@ -1072,7 +1188,6 @@ export function createRoom() {
     window: windowGroup,
     sky: skyHandle,
     rain: rainHandle,
-    stringLights: stringLightsHandle,
     update(time) {
       updateCurtains(curtainMeshes, time);
       rainHandle.update(time);

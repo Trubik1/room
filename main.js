@@ -121,12 +121,12 @@ scene.add(characters.group);
 
 // Cool-blue glow spilling from the main screen onto the keyboard and the character.
 const screenGlow = new THREE.PointLight(0xbcd4ff, 5.2, 4.4, 2.0);
-screenGlow.position.set(1.70, 2.56, -2.24);
+screenGlow.position.set(1.98, 2.56, -2.28);
 scene.add(screenGlow);
 
 // Second, softer fill in front of the portrait dashboard on the left.
 const sideScreenGlow = new THREE.PointLight(0xffe2c4, 2.4, 3.0, 2.0);
-sideScreenGlow.position.set(0.83, 2.5, -2.14);
+sideScreenGlow.position.set(0.98, 2.5, -2.06);
 scene.add(sideScreenGlow);
 
 // Soft pink spill from the glass side of the tower.
@@ -143,11 +143,6 @@ scene.add(pcGlow);
 const windowFill = new THREE.PointLight(0xffdfb8, 2.4, 5.5, 2.0);
 windowFill.position.set(-1.05, 2.85, -2.15);
 scene.add(windowFill);
-
-// Warm glow from the fairy lights strung along the top of both walls.
-const fairyGlow = new THREE.PointLight(0xffc386, 1.25, 8.5, 2.0);
-fairyGlow.position.set(0.8, 4.35, -1.8);
-scene.add(fairyGlow);
 
 // Soft warm spill from the monitor light bar onto the desk and keyboard.
 const barGlow = new THREE.PointLight(0xffd2a0, 0.85, 2.6, 2.0);
@@ -263,7 +258,7 @@ const atmosphere = createAtmosphere({
   desk,
   initialMood,
   lights: {
-    hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow,
+    hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, barGlow,
   },
 });
 
@@ -361,4 +356,4 @@ function animate() {
 animate();
 
 // Small debugging handle for tinkering in the browser console.
-window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, atmosphere, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, fairyGlow, barGlow } };
+window.cozyRoom = { scene, camera, controls, renderer, room, bed, desk, tower, characters, atmosphere, lights: { hemi, ambient, sun, bounce, screenGlow, sideScreenGlow, pcGlow, windowFill, barGlow } };

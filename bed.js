@@ -16,20 +16,20 @@ export function createBed() {
   const length = BED.footZ - BED.headZ;
   const centerZ = (BED.headZ + BED.footZ) / 2;
 
-  // Warm greige upholstery + light bedding with terracotta / cream accents.
-  const baseMat = standard(0x6e6a6c, { roughness: 0.92 });
-  const legMat = standard(0x3d3430, { roughness: 0.72 });
-  const mattressMat = standard(0xf0ebe4, { roughness: 0.92 });
-  const headMat = standard(0x807a7f, { roughness: 0.92 });
-  const channelMat = standard(0x8f888d, { roughness: 0.92 });
-  const duvetMat = standard(0xd6d0ca, { roughness: 0.95 });
-  const foldMat = standard(0xe9e3dc, { roughness: 0.95 });
-  const pillowMat = standard(0xf7f2ea, { roughness: 0.92 });
-  const accentPillowMat = standard(0xd39a7c, { roughness: 0.9 });
-  const creamPillowMat = standard(0xdfb1a3, { roughness: 0.93 });
-  const throwMat = standard(0x93a48f, { roughness: 0.96 });
-  const stripeMat = standard(0xf0e7d8, { roughness: 0.94 });
-  const tasselMat = standard(0xe9dcc8, { roughness: 0.95 });
+  // Monochrome gray upholstery and bedding in soft tonal layers.
+  const baseMat = standard(0x60646c, { roughness: 0.92 });
+  const legMat = standard(0x383b42, { roughness: 0.72 });
+  const mattressMat = standard(0xd7dae0, { roughness: 0.92 });
+  const headMat = standard(0x747983, { roughness: 0.92 });
+  const channelMat = standard(0x858a94, { roughness: 0.92 });
+  const duvetMat = standard(0x9a9fa9, { roughness: 0.95 });
+  const foldMat = standard(0xb9bec7, { roughness: 0.95 });
+  const pillowMat = standard(0xe0e2e6, { roughness: 0.92 });
+  const accentPillowMat = standard(0x666b75, { roughness: 0.9 });
+  const creamPillowMat = standard(0x8c919b, { roughness: 0.93 });
+  const throwMat = standard(0x777c86, { roughness: 0.96 });
+  const stripeMat = standard(0xbec3cc, { roughness: 0.94 });
+  const tasselMat = standard(0xaeb3bc, { roughness: 0.95 });
 
   /* ---- Short dark wooden feet ---- */
   const legPositions = [
@@ -133,7 +133,7 @@ export function createBed() {
   footDrop.position.set(cx, duvetTopY - 0.22, duvetZ + duvetLen / 2 + 0.032);
   group.add(footDrop);
 
-  /* ---- Sage knitted throw with cream stripes and tassels ---- */
+  /* ---- Gray knitted throw with pale stripes and tassels ---- */
   const throwLen = 0.8;
   const throwZ = duvetZ + duvetLen / 2 - 0.46;
   const throwH = 0.05;

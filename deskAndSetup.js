@@ -46,12 +46,14 @@ function createDesk() {
   top.receiveShadow = true;
   group.add(top);
 
-  // Black steel legs under the left end of the main run.
+  // Slim black steel legs: two at the left end, two supporting the right side.
   const padH = 0.03;
   const legH = legTop - padH;
   const legPositions = [
     [DESK.left + 0.16, DESK.back + 0.16],
     [DESK.left + 0.16, DESK.front - 0.16],
+    [DESK.right - 0.18, DESK.back + 0.16],
+    [DESK.innerX + 0.12, DESK.front - 0.14],
   ];
   for (const [x, z] of legPositions) {
     const pad = roundedBox(0.085, padH, 0.085, 0.014, blackMat);
@@ -68,7 +70,7 @@ function createDesk() {
   sideBar.position.set(DESK.left + 0.16, legTop - 0.0325, (DESK.back + DESK.front) / 2);
   group.add(sideBar);
 
-  // White drawer cabinet 1 under the right part of the main run.
+  // One white drawer cabinet under the return run along the right wall.
   const plinthH = 0.08;
   const bodyH = legTop - plinthH;
   const mkBody = (cx, cz, w, d) => {
@@ -78,33 +80,10 @@ function createDesk() {
     b.position.set(cx, plinthH + bodyH / 2, cz);
     group.add(pl, b);
   };
-  const cab1 = { x: 2.80, z: -2.50, w: 0.72, d: 0.66 };
-  mkBody(cab1.x, cab1.z, cab1.w, cab1.d);
-
-  // Back beam from the left legs to cabinet 1.
-  const beamStart = DESK.left + 0.16 + 0.035;
-  const beamEnd = cab1.x - cab1.w / 2;
-  const beam = box(beamEnd - beamStart, 0.065, 0.058, blackMat);
-  beam.position.set((beamStart + beamEnd) / 2, legTop - 0.0325, DESK.back + 0.12);
-  group.add(beam);
-
-  // Drawer fronts: cabinet 1 faces the room (+Z), cabinet 2 faces left (-X).
-  const drawers = [{ y: 1.195, h: 0.4 }, { y: 0.56, h: 0.8 }];
-  const ft = 0.028;
-  const faceZ = cab1.z + cab1.d / 2 + 0.005 + ft / 2;
-  for (const d of drawers) {
-    const front = roundedBox(cab1.w - 0.08, d.h, ft, 0.022, drawerMat);
-    front.position.set(cab1.x, d.y, faceZ);
-    group.add(front);
-    const knob = cylinder(0.032, 0.032, 0.042, brassMat, 20);
-    knob.rotation.x = Math.PI / 2;
-    knob.position.set(cab1.x, d.y, cab1.z + cab1.d / 2 + 0.005 + ft + 0.012);
-    group.add(knob);
-  }
-
-  // Drawer cabinet 2 under the return run along the right wall.
   const cab2 = { x: 3.68, z: -0.70, w: 0.80, d: 1.72 };
   mkBody(cab2.x, cab2.z, cab2.w, cab2.d);
+  const drawers = [{ y: 1.195, h: 0.4 }, { y: 0.56, h: 0.8 }];
+  const ft = 0.028;
   const faceX = cab2.x - cab2.w / 2 - 0.005 - ft / 2;
   for (const d of drawers) {
     const front = roundedBox(ft, d.h, cab2.d - 0.08, 0.022, drawerMat);
@@ -159,8 +138,8 @@ function createMonitor({ shellW, shellH, shellD, texW, texH, texture, ledColor =
   led.castShadow = false;
   group.add(led);
 
-  // Stand base — bottom sits exactly on the desk.
-  const base = cylinder(0.255, 0.275, 0.028, silverMat, 44);
+  // Compact stand base — bottom sits exactly on the desk and stays inside its edge.
+  const base = cylinder(0.195, 0.212, 0.028, silverMat, 44);
   base.scale.z = 0.68;
   base.position.set(0, 0.014, -0.025);
   group.add(base);
@@ -194,8 +173,8 @@ function createMonitors() {
     texture: mainTex,
   });
   // Main 16:9 display in front of the chair, nudged slightly to the right.
-  main.group.position.set(1.82, DESK.topY, -2.64);
-  main.group.rotation.y = 0.035;
+  main.group.position.set(2.04, DESK.topY, -2.69);
+  main.group.rotation.y = 0.03;
   group.add(main.group);
 
   // Slim monitor light bar resting on top of the main display.
@@ -233,13 +212,13 @@ function createMonitors() {
   const sideTex = createDashboardTexture();
   sideTex.wrapS = sideTex.wrapT = THREE.ClampToEdgeWrapping;
   const side = createMonitor({
-    shellW: 0.84, shellH: 1.36, shellD: 0.058,
-    texW: 0.69, texH: 1.2267,
+    shellW: 0.80, shellH: 1.32, shellD: 0.058,
+    texW: 0.66, texH: 1.1733,
     texture: sideTex,
     ledColor: 0xffd38a,
   });
-  side.group.position.set(0.62, DESK.topY, -2.52);
-  side.group.rotation.y = 0.30;
+  side.group.position.set(0.88, DESK.topY, -2.46);
+  side.group.rotation.y = 0.26;
   group.add(side.group);
 
   const sideHalo = new THREE.Sprite(haloMat(0xffc79e, 0.24));
@@ -249,8 +228,8 @@ function createMonitors() {
   side.group.add(sideHalo);
 
   // World positions used for the soft screen glow lights in main.js.
-  const mainCenter = new THREE.Vector3(1.82, DESK.topY + 1.07, -2.64 + 0.26);
-  const sideCenter = new THREE.Vector3(0.62 + Math.sin(0.30) * 0.24, DESK.topY + 1.07, -2.52 + Math.cos(0.30) * 0.24);
+  const mainCenter = new THREE.Vector3(2.04, DESK.topY + 1.07, -2.69 + 0.26);
+  const sideCenter = new THREE.Vector3(0.88 + Math.sin(0.26) * 0.24, DESK.topY + 1.07, -2.46 + Math.cos(0.26) * 0.24);
 
   return { group, main, side, mainCenter, sideCenter };
 }
@@ -638,7 +617,7 @@ function createChair() {
 function createMushroomLamp() {
   const group = new THREE.Group();
   group.name = 'deskLamp';
-  group.position.set(3.42, DESK.topY, -1.54);
+  group.position.set(3.52, DESK.topY, -1.02);
 
   const ceramic = standard(0xf1e6d6, { roughness: 0.5 });
   const brass = standard(0xc7a36b, { roughness: 0.34, metalness: 0.65 });
@@ -709,126 +688,6 @@ function createMushroomLamp() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Cozy desk styling: headphones, books, succulent                   */
-/* ------------------------------------------------------------------ */
-
-function createDeskDecor() {
-  const group = new THREE.Group();
-  group.name = 'deskDecor';
-  const topY = DESK.topY;
-
-  /* ---- Headphones on a stand on the return wing ---- */
-  const stand = new THREE.Group();
-  stand.position.set(3.86, topY, -1.16);
-  const darkMat = standard(0x2c2f37, { roughness: 0.55, metalness: 0.25 });
-  const metalMat = standard(0x9aa0ab, { roughness: 0.34, metalness: 0.65 });
-  const cushionMat = standard(0xc9a184, { roughness: 0.82 });
-
-  const standBase = cylinder(0.115, 0.13, 0.026, darkMat, 28);
-  standBase.position.y = 0.013;
-  stand.add(standBase);
-  const standPole = cylinder(0.024, 0.03, 0.44, metalMat, 18);
-  standPole.position.y = 0.25;
-  stand.add(standPole);
-  const standHook = roundedBox(0.3, 0.045, 0.07, 0.02, darkMat, 3);
-  standHook.position.y = 0.475;
-  stand.add(standHook);
-
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.032, 10, 28, Math.PI), darkMat);
-  band.position.set(0, 0.33, 0.045);
-  stand.add(band);
-  for (const sx of [-1, 1]) {
-    const arm = roundedBox(0.05, 0.12, 0.06, 0.022, darkMat, 3);
-    arm.position.set(sx * 0.178, 0.255, 0.045);
-    stand.add(arm);
-    const cup = roundedBox(0.105, 0.19, 0.135, 0.048, darkMat, 4);
-    cup.position.set(sx * 0.2, 0.16, 0.045);
-    cup.rotation.z = sx * -0.08;
-    stand.add(cup);
-    const cushion = roundedBox(0.055, 0.15, 0.105, 0.026, cushionMat, 3);
-    cushion.position.set(sx * 0.142, 0.16, 0.045);
-    cushion.rotation.z = sx * -0.08;
-    stand.add(cushion);
-  }
-  applyShadows(stand, true, true);
-  group.add(stand);
-
-  /* ---- Small stack of books ---- */
-  const bookSpecs = [
-    { w: 0.46, h: 0.06, d: 0.32, color: 0x8fae97, rot: 0.1, dx: 0, dz: 0 },
-    { w: 0.42, h: 0.05, d: 0.29, color: 0xd39a7c, rot: -0.08, dx: 0.02, dz: -0.01 },
-    { w: 0.38, h: 0.045, d: 0.26, color: 0xeadfce, rot: 0.16, dx: -0.015, dz: 0.01 },
-  ];
-  const pageMat = standard(0xf7f2e8, { roughness: 0.86 });
-  const stack = new THREE.Group();
-  stack.position.set(3.6, topY, -0.52);
-  stack.rotation.y = 0.12;
-  let bookY = 0;
-  for (const b of bookSpecs) {
-    const book = new THREE.Group();
-    const cover = roundedBox(b.w, b.h, b.d, 0.014, standard(b.color, { roughness: 0.72 }), 3);
-    cover.position.y = b.h / 2;
-    const pages = box(b.w - 0.05, b.h * 0.56, b.d + 0.012, pageMat);
-    pages.position.y = b.h / 2;
-    pages.castShadow = false;
-    book.add(cover, pages);
-    book.position.set(b.dx, bookY, b.dz);
-    book.rotation.y = b.rot;
-    stack.add(book);
-    bookY += b.h + 0.002;
-  }
-  applyShadows(stack, true, true);
-  group.add(stack);
-
-  /* ---- Little ceramic succulent pot near the front of the return ---- */
-  const succulent = new THREE.Group();
-  succulent.position.set(3.5, topY, 0.0);
-  const potMat = standard(0xf0e4d4, { roughness: 0.68 });
-  const pot = new THREE.Mesh(
-    new THREE.LatheGeometry([
-      new THREE.Vector2(0.075, 0),
-      new THREE.Vector2(0.09, 0.03),
-      new THREE.Vector2(0.108, 0.15),
-      new THREE.Vector2(0.116, 0.17),
-      new THREE.Vector2(0.1, 0.17),
-      new THREE.Vector2(0.092, 0.14),
-      new THREE.Vector2(0, 0.14),
-    ], 28),
-    potMat
-  );
-  succulent.add(pot);
-  const soil = cylinder(0.094, 0.094, 0.022, standard(0x4d382b, { roughness: 1 }), 24);
-  soil.position.y = 0.142;
-  succulent.add(soil);
-
-  const leafSage = standard(0x7fa38b, { roughness: 0.62 });
-  const leafLight = standard(0x9bbba1, { roughness: 0.64 });
-  const leafGeo = sphere(1, leafSage, 12, 9).geometry;
-  for (let ring = 0; ring < 2; ring++) {
-    const count = ring === 0 ? 8 : 5;
-    const len = ring === 0 ? 0.105 : 0.075;
-    const rad = ring === 0 ? 0.062 : 0.03;
-    const y = ring === 0 ? 0.195 : 0.225;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + ring * 0.4;
-      const leaf = new THREE.Mesh(leafGeo, ring === 0 ? leafSage : leafLight);
-      leaf.scale.set(0.036, len, 0.022);
-      leaf.position.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
-      leaf.rotation.set(0, -a, ring === 0 ? -0.85 : -0.4);
-      succulent.add(leaf);
-    }
-  }
-  const bud = sphere(0.034, leafLight, 12, 9);
-  bud.scale.set(1, 1.35, 1);
-  bud.position.y = 0.25;
-  succulent.add(bud);
-  applyShadows(succulent, true, true);
-  group.add(succulent);
-
-  return group;
-}
-
-/* ------------------------------------------------------------------ */
 /*  Factory                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -844,9 +703,6 @@ export function createDeskAndSetup() {
 
   const peripherals = createMatAndPeripherals();
   group.add(peripherals);
-
-  const decor = createDeskDecor();
-  group.add(decor);
 
   const lamp = createMushroomLamp();
   group.add(lamp.group);

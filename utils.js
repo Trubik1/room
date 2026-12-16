@@ -462,212 +462,305 @@ export function createRugTexture() {
 export function createSkyTexture(mood = 'day') {
   return makeCanvasTexture(1024, 1024, (ctx, W, H) => {
     const rand = seeded(mood.length * 173 + 29);
-    const cloud = (x, y, s, alpha, color = '#ffffff') => {
+    const rr = (a, b) => a + rand() * (b - a);
+
+    const fillSky = (stops) => {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      for (const [t, c] of stops) g.addColorStop(t, c);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    };
+
+    const glow = (x, y, r, rgb, strength = 1) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${rgb},${0.55 * strength})`);
+      g.addColorStop(0.35, `rgba(${rgb},${0.24 * strength})`);
+      g.addColorStop(0.7, `rgba(${rgb},${0.07 * strength})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+
+    const cloud = (x, y, s, { top, mid, shade, alpha = 0.85 }) => {
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
+      ctx.filter = `blur(${Math.round(7 * s)}px)`;
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.fillStyle = shade;
       ctx.beginPath();
-      ctx.ellipse(x, y, 92 * s, 28 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(x - 52 * s, y + 8 * s, 52 * s, 20 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(x + 46 * s, y + 4 * s, 64 * s, 24 * s, 0, 0, Math.PI * 2);
-      ctx.ellipse(x + 8 * s, y - 20 * s, 48 * s, 26 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 10 * s, y + 24 * s, 150 * s, 34 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 74 * s, y + 18 * s, 86 * s, 26 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 92 * s, y + 16 * s, 78 * s, 24 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.filter = `blur(${Math.round(9 * s)}px)`;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = mid;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 120 * s, 40 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 62 * s, y + 12 * s, 70 * s, 28 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 72 * s, y + 10 * s, 82 * s, 30 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 12 * s, y - 24 * s, 58 * s, 34 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 28 * s, y - 16 * s, 46 * s, 26 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.filter = `blur(${Math.round(6 * s)}px)`;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.fillStyle = top;
+      ctx.beginPath();
+      ctx.ellipse(x + 6 * s, y - 26 * s, 62 * s, 22 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - 40 * s, y - 12 * s, 38 * s, 16 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 58 * s, y - 6 * s, 42 * s, 16 * s, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     };
-    const hill = (yBase, amplitude, color, offset) => {
+
+    const wisp = (x, y, w, h, color, alpha) => {
+      ctx.save();
+      ctx.filter = `blur(${Math.round(h * 0.55)}px)`;
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 16) {
-        const y = yBase + Math.sin(x * 0.006 + offset) * amplitude + Math.sin(x * 0.013 + offset * 2) * amplitude * 0.35;
+      ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const ridgeY = (x, yBase, amp, phase) => yBase
+      + Math.sin(x * 0.0042 + phase) * amp
+      + Math.sin(x * 0.0105 + phase * 2.3) * amp * 0.42;
+
+    const ridge = (yBase, amp, colors, { blur = 0, rough = 0, phase = 0 } = {}) => {
+      ctx.save();
+      if (blur) ctx.filter = `blur(${blur}px)`;
+      const g = ctx.createLinearGradient(0, yBase - amp, 0, H);
+      g.addColorStop(0, colors[0]);
+      g.addColorStop(1, colors[1]);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-20, H);
+      for (let x = -20; x <= W + 20; x += 8) {
+        const y = ridgeY(x, yBase, amp, phase) + Math.sin(x * 0.023 + phase * 4.1) * rough;
         ctx.lineTo(x, y);
       }
-      ctx.lineTo(W, H);
+      ctx.lineTo(W + 20, H);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     };
+
+    const pines = (yBase, amp, phase, count, hMin, hMax, color, alpha = 0.9) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      for (let i = 0; i < count; i++) {
+        const x = rr(0, W);
+        const treeH = rr(hMin, hMax);
+        const y = ridgeY(x, yBase, amp, phase) + 4;
+        const w = treeH * 0.34;
+        ctx.beginPath();
+        ctx.moveTo(x, y - treeH);
+        ctx.lineTo(x + w * 0.52, y - treeH * 0.55);
+        ctx.lineTo(x + w * 0.3, y - treeH * 0.55);
+        ctx.lineTo(x + w * 0.78, y - treeH * 0.2);
+        ctx.lineTo(x + w * 0.42, y - treeH * 0.2);
+        ctx.lineTo(x + w, y);
+        ctx.lineTo(x - w, y);
+        ctx.lineTo(x - w * 0.42, y - treeH * 0.2);
+        ctx.lineTo(x - w * 0.78, y - treeH * 0.2);
+        ctx.lineTo(x - w * 0.3, y - treeH * 0.55);
+        ctx.lineTo(x - w * 0.52, y - treeH * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
     const stars = (count) => {
       for (let i = 0; i < count; i++) {
-        const x = rand() * W;
-        const y = rand() * H * 0.74;
-        const r = 0.8 + rand() * 1.9;
+        const x = rr(0, W);
+        const y = rr(0, H * 0.68);
+        const r = Math.pow(rand(), 2.2) * 2.3 + 0.55;
+        const a = 0.35 + rand() * 0.65;
         ctx.save();
-        ctx.globalAlpha = 0.35 + rand() * 0.6;
-        circle(ctx, x, y, r, rand() > 0.75 ? '#cfe0ff' : '#fff6df');
-        if (r > 2.2) {
-          ctx.globalAlpha *= 0.35;
-          circle(ctx, x, y, r * 3.2, '#bcd2ff');
+        ctx.globalAlpha = a;
+        ctx.fillStyle = rand() > 0.8 ? '#ffe9c4' : (rand() > 0.5 ? '#dbe8ff' : '#ffffff');
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        if (r > 1.75) {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r * 6);
+          g.addColorStop(0, 'rgba(200,220,255,0.8)');
+          g.addColorStop(1, 'rgba(200,220,255,0)');
+          ctx.globalAlpha = a * 0.35;
+          ctx.fillStyle = g;
+          ctx.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);
+          ctx.globalAlpha = a * 0.65;
+          ctx.strokeStyle = '#eaf2ff';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 2.6, y);
+          ctx.lineTo(x + r * 2.6, y);
+          ctx.moveTo(x, y - r * 2.6);
+          ctx.lineTo(x, y + r * 2.6);
+          ctx.stroke();
         }
         ctx.restore();
       }
     };
-    const village = (wall, roof, windowColor, glow, lit) => {
-      const houses = [
-        [0.08, 0.845, 0.105, 0.075, 0.05],
-        [0.2, 0.83, 0.085, 0.09, 0.055],
-        [0.31, 0.85, 0.12, 0.062, 0.045],
-        [0.45, 0.832, 0.09, 0.082, 0.05],
-        [0.56, 0.848, 0.11, 0.064, 0.042],
-        [0.69, 0.828, 0.095, 0.09, 0.055],
-        [0.8, 0.846, 0.12, 0.068, 0.045],
-        [0.92, 0.836, 0.085, 0.08, 0.05],
-      ];
-      for (const [xf, yf, wf, hf, rf] of houses) {
-        const x = W * xf;
-        const baseY = H * yf;
-        const bw = W * wf;
-        const bh = H * hf;
-        const rh = H * rf;
-        ctx.fillStyle = wall;
-        ctx.fillRect(x, baseY - bh, bw, bh);
-        ctx.fillStyle = roof;
+
+    const bokehLights = (count, yMin, yMax, colors) => {
+      for (let i = 0; i < count; i++) {
+        const x = rr(0.08, 0.92) * W;
+        const y = rr(yMin, yMax) * H;
+        const r = rr(2.2, 4.6);
+        const col = colors[Math.floor(rand() * colors.length)];
+        ctx.save();
+        ctx.filter = 'blur(2px)';
+        ctx.globalAlpha = rr(0.55, 0.9);
+        ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.moveTo(x - 10, baseY - bh);
-        ctx.lineTo(x + bw / 2, baseY - bh - rh);
-        ctx.lineTo(x + bw + 10, baseY - bh);
-        ctx.closePath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
-        if (lit) {
-          const cols = bw > 95 ? 2 : 1;
-          for (let c = 0; c < cols; c++) {
-            const wx = x + bw * (cols === 1 ? 0.5 : 0.3 + c * 0.4);
-            const wy = baseY - bh * 0.55;
-            ctx.save();
-            ctx.shadowColor = glow;
-            ctx.shadowBlur = 14;
-            ctx.fillStyle = windowColor;
-            ctx.fillRect(wx - 9, wy - 12, 18, 24);
-            ctx.restore();
-          }
-        }
+        ctx.filter = 'blur(9px)';
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     };
 
-    if (mood === 'night') {
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0.0, '#070d24');
-      sky.addColorStop(0.45, '#101c42');
-      sky.addColorStop(0.78, '#1b2c5a');
-      sky.addColorStop(1.0, '#2a3d6e');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
-      stars(170);
-
-      // Full moon with soft halo and craters.
-      const mx = W * 0.68;
-      const my = H * 0.27;
-      for (let i = 5; i >= 1; i--) {
-        const g = ctx.createRadialGradient(mx, my, 0, mx, my, 60 + i * 46);
-        g.addColorStop(0, `rgba(210, 226, 255, ${0.1 + 0.035 * i})`);
-        g.addColorStop(1, 'rgba(170, 200, 255, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-      }
-      circle(ctx, mx, my, 54, '#f4f0db');
+    const mistBand = (yTop, h, rgb, peak = 0.26) => {
       ctx.save();
-      ctx.globalAlpha = 0.16;
-      circle(ctx, mx - 16, my - 12, 13, '#b8b6a6');
-      circle(ctx, mx + 18, my + 8, 9, '#b8b6a6');
-      circle(ctx, mx - 4, my + 22, 7, '#b8b6a6');
+      const mist = ctx.createLinearGradient(0, yTop, 0, yTop + h);
+      mist.addColorStop(0, `rgba(${rgb},0)`);
+      mist.addColorStop(0.48, `rgba(${rgb},${peak})`);
+      mist.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, yTop, W, h);
+      ctx.restore();
+    };
+
+    if (mood === 'night') {
+      fillSky([[0, '#050a20'], [0.32, '#0b1637'], [0.56, '#142552'], [0.76, '#22386b'], [0.9, '#2f4677'], [1, '#253a66']]);
+      stars(230);
+
+      // Soft Milky Way haze.
+      ctx.save();
+      ctx.filter = 'blur(28px)';
+      ctx.translate(W * 0.24, H * 0.3);
+      ctx.rotate(-0.55);
+      const mw = ctx.createLinearGradient(-420, 0, 420, 0);
+      mw.addColorStop(0, 'rgba(120,150,220,0)');
+      mw.addColorStop(0.5, 'rgba(150,175,235,0.22)');
+      mw.addColorStop(1, 'rgba(120,150,220,0)');
+      ctx.fillStyle = mw;
+      ctx.fillRect(-420, -46, 840, 92);
       ctx.restore();
 
-      cloud(W * 0.2, H * 0.34, 1.15, 0.42, '#263765');
-      cloud(W * 0.72, H * 0.47, 0.9, 0.34, '#22325e');
-      cloud(W * 0.42, H * 0.56, 0.78, 0.26, '#1d2c56');
+      // Full moon with a broad cold halo.
+      const mx = W * 0.69;
+      const my = H * 0.235;
+      glow(mx, my, 350, '175,205,255', 0.9);
+      glow(mx, my, 150, '225,236,255', 0.9);
+      ctx.save();
+      ctx.filter = 'blur(1.5px)';
+      circle(ctx, mx, my, 56, '#f7f3e1');
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      circle(ctx, mx - 18, my - 14, 13, '#9fa596');
+      circle(ctx, mx + 16, my + 6, 9, '#9fa596');
+      circle(ctx, mx - 2, my + 24, 7, '#9fa596');
+      circle(ctx, mx + 24, my - 20, 5, '#9fa596');
+      ctx.restore();
+      wisp(W * 0.28, H * 0.34, 180, 24, '#2d4374', 0.4);
+      wisp(W * 0.72, H * 0.45, 150, 20, '#283c6c', 0.34);
+      wisp(W * 0.47, H * 0.56, 130, 18, '#22345f', 0.28);
 
-      hill(H * 0.78, 34, '#162447', 0.5);
-      village('#16213b', '#101a30', '#ffd685', '#ffb95e', true);
-      hill(H * 0.855, 28, '#0e1730', 2.1);
-      hill(H * 0.91, 22, '#070d1e', 4.0);
+      ridge(H * 0.7, 40, ['#1c2e59', '#17264a'], { phase: 0.6, blur: 4 });
+      bokehLights(24, 0.745, 0.85, ['#ffcf85', '#ffb868', '#ffe0a3', '#ffd18c']);
+      mistBand(H * 0.7, H * 0.18, '100,130,190', 0.2);
+      ridge(H * 0.78, 34, ['#14213f', '#0f1a34'], { phase: 2.4, rough: 4 });
+      pines(H * 0.78, 34, 2.4, 46, 26, 56, '#0b1429', 0.95);
+      ridge(H * 0.855, 26, ['#0c152b', '#070d1d'], { phase: 4.3, rough: 5 });
+      pines(H * 0.855, 26, 4.3, 34, 40, 80, '#060b17', 0.98);
+      ridge(H * 0.93, 18, ['#060a15', '#03060d'], { phase: 1.7 });
       return;
     }
 
     if (mood === 'sunset') {
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0.0, '#3f4c8f');
-      sky.addColorStop(0.3, '#8d5590');
-      sky.addColorStop(0.58, '#e37a6c');
-      sky.addColorStop(0.82, '#ffb26e');
-      sky.addColorStop(1.0, '#ffd39b');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
-      stars(26);
+      fillSky([[0, '#26336c'], [0.24, '#5b4689'], [0.46, '#b25d84'], [0.64, '#e97d6c'], [0.78, '#ffa268'], [0.9, '#ffc182'], [1, '#ffd79a']]);
+      stars(22);
 
-      // Low golden sun.
-      const sx = W * 0.64;
-      const sy = H * 0.745;
-      for (let i = 5; i >= 1; i--) {
-        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 80 + i * 58);
-        g.addColorStop(0, `rgba(255, 226, 170, ${0.2 + 0.055 * i})`);
-        g.addColorStop(1, 'rgba(255, 170, 120, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-      }
-      circle(ctx, sx, sy, 76, '#ffe4b0');
+      // Low golden sun glowing through thin clouds.
+      const sx = W * 0.63;
+      const sy = H * 0.705;
+      glow(sx, sy, 430, '255,170,100', 0.9);
+      glow(sx, sy, 190, '255,220,160', 1.1);
+      ctx.save();
+      ctx.filter = 'blur(2px)';
+      circle(ctx, sx, sy, 66, '#fff0c8');
+      ctx.restore();
+      cloud(W * 0.3, H * 0.27, 1.25, { top: '#ffd3ba', mid: '#f4a49c', shade: '#8c5680', alpha: 0.75 });
+      cloud(W * 0.75, H * 0.36, 1.0, { top: '#ffc6a6', mid: '#e08a99', shade: '#744b7e', alpha: 0.72 });
+      cloud(W * 0.46, H * 0.51, 0.82, { top: '#ffd8b4', mid: '#f3a68e', shade: '#9a6188', alpha: 0.66 });
+      wisp(W * 0.62, H * 0.56, 210, 16, '#ffc38c', 0.42);
+      wisp(W * 0.2, H * 0.44, 150, 13, '#d47d9a', 0.34);
 
-      cloud(W * 0.25, H * 0.26, 1.25, 0.66, '#ffc7b4');
-      cloud(W * 0.76, H * 0.36, 0.95, 0.56, '#f7a8a0');
-      cloud(W * 0.46, H * 0.5, 0.8, 0.44, '#ffd0b0');
-
-      hill(H * 0.775, 34, '#7c5f83', 0.5);
-      village('#5a4568', '#3e304f', '#ffe0a0', '#ffb86b', true);
-      hill(H * 0.86, 28, '#5a4568', 2.1);
-      hill(H * 0.915, 22, '#3d3150', 4.0);
+      ridge(H * 0.715, 36, ['#87628f', '#6d4d7e'], { phase: 0.7, blur: 4 });
+      ridge(H * 0.765, 32, ['#644678', '#523761'], { phase: 2.2, rough: 4 });
+      pines(H * 0.765, 32, 2.2, 42, 24, 50, '#4b3260', 0.9);
+      ridge(H * 0.835, 28, ['#453155', '#322340'], { phase: 4.1, rough: 5 });
+      pines(H * 0.835, 28, 4.1, 36, 38, 78, '#33243f', 0.96);
+      ridge(H * 0.92, 18, ['#2a1e36', '#1a1226'], { phase: 1.4 });
+      mistBand(H * 0.69, H * 0.14, '255,170,120', 0.22);
       return;
     }
 
     if (mood === 'rain') {
-      const sky = ctx.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0.0, '#4f5d6d');
-      sky.addColorStop(0.4, '#6c7c8c');
-      sky.addColorStop(0.75, '#8d9ba7');
-      sky.addColorStop(1.0, '#a7b3bb');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, H);
+      fillSky([[0, '#2f3d4e'], [0.28, '#4a5c6f'], [0.55, '#6c8092'], [0.78, '#93a4b1'], [0.93, '#b3c0c9'], [1, '#c4ced3']]);
+      wisp(W * 0.58, H * 0.36, 230, 70, '#c0ccd4', 0.42);
+      cloud(W * 0.2, H * 0.2, 1.8, { top: '#6a7b8c', mid: '#465768', shade: '#2a3746', alpha: 0.85 });
+      cloud(W * 0.62, H * 0.15, 2.0, { top: '#627487', mid: '#3e4f61', shade: '#25313f', alpha: 0.85 });
+      cloud(W * 0.9, H * 0.3, 1.5, { top: '#718294', mid: '#4d5e70', shade: '#2d3a48', alpha: 0.8 });
+      cloud(W * 0.38, H * 0.37, 1.5, { top: '#8c9ba7', mid: '#667789', shade: '#455668', alpha: 0.65 });
+      cloud(W * 0.72, H * 0.45, 1.15, { top: '#a0adb6', mid: '#8494a1', shade: '#637585', alpha: 0.55 });
+      wisp(W * 0.5, H * 0.58, 260, 22, '#b9c5cc', 0.35);
 
-      // Layered storm clouds.
-      cloud(W * 0.18, H * 0.2, 1.6, 0.7, '#3f4c5a');
-      cloud(W * 0.58, H * 0.16, 1.8, 0.6, '#465463');
-      cloud(W * 0.88, H * 0.3, 1.3, 0.65, '#3a4755');
-      cloud(W * 0.35, H * 0.38, 1.35, 0.45, '#7c8b99');
-      cloud(W * 0.72, H * 0.46, 1.05, 0.35, '#93a1ad');
-
-      // Distant misty hills and a sleepy village.
-      hill(H * 0.78, 30, '#718387', 0.5);
-      village('#4c5a68', '#333f4b', '#ffe2ab', '#ffca82', true);
-      hill(H * 0.86, 26, '#55666c', 2.1);
-      hill(H * 0.915, 22, '#405157', 4.0);
+      ridge(H * 0.72, 34, ['#7d919d', '#6e828e'], { phase: 0.6, blur: 5 });
+      mistBand(H * 0.68, H * 0.17, '196,209,216', 0.34);
+      ridge(H * 0.775, 30, ['#5b6f7a', '#4d606a'], { phase: 2.3, rough: 4 });
+      pines(H * 0.775, 30, 2.3, 40, 24, 48, '#455964', 0.85);
+      ridge(H * 0.845, 26, ['#3f525b', '#31434b'], { phase: 4.2, rough: 5 });
+      pines(H * 0.845, 26, 4.2, 34, 34, 72, '#2c3d45', 0.92);
+      ridge(H * 0.925, 16, ['#27363d', '#1b282e'], { phase: 1.5 });
       return;
     }
 
-    // Default: bright day.
-    const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0.0, '#7fb5e6');
-    sky.addColorStop(0.38, '#a9d1ee');
-    sky.addColorStop(0.68, '#f6dfc4');
-    sky.addColorStop(1.0, '#ffd0a3');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    // Default: clear, luminous day.
+    fillSky([[0, '#4a8ccd'], [0.3, '#74aede'], [0.56, '#b4d5eb'], [0.76, '#e6e9e3'], [0.9, '#f7e0c6'], [1, '#f6d2ae']]);
+    const sx = W * 0.69;
+    const sy = H * 0.6;
+    glow(sx, sy, 380, '255,232,190', 0.75);
+    glow(sx, sy, 150, '255,246,222', 0.85);
+    ctx.save();
+    ctx.filter = 'blur(2px)';
+    circle(ctx, sx, sy, 48, '#fff8e4');
+    ctx.restore();
 
-    const sx = W * 0.66;
-    const sy = H * 0.63;
-    for (let i = 5; i >= 1; i--) {
-      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 70 + i * 55);
-      g.addColorStop(0, `rgba(255, 239, 204, ${0.16 + 0.05 * i})`);
-      g.addColorStop(1, 'rgba(255, 226, 180, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-    }
-    circle(ctx, sx, sy, 58, '#fff3d4');
+    cloud(W * 0.33, H * 0.24, 1.5, { top: '#ffffff', mid: '#f6f8fa', shade: '#b9c9db', alpha: 0.9 });
+    cloud(W * 0.74, H * 0.2, 1.0, { top: '#ffffff', mid: '#f4f7fa', shade: '#b6c7da', alpha: 0.82 });
+    cloud(W * 0.58, H * 0.42, 0.72, { top: '#fffdf8', mid: '#f7eee2', shade: '#cdbfb5', alpha: 0.66 });
+    cloud(W * 0.2, H * 0.45, 0.9, { top: '#ffffff', mid: '#eef3f6', shade: '#bccbd9', alpha: 0.6 });
+    wisp(W * 0.5, H * 0.55, 240, 18, '#fff4e4', 0.35);
 
-    cloud(W * 0.28, H * 0.24, 1.25, 0.72);
-    cloud(W * 0.76, H * 0.33, 0.9, 0.58);
-    cloud(W * 0.44, H * 0.45, 0.72, 0.42);
-
-    hill(H * 0.78, 34, '#b9c9b2', 0.5);
-    village('#d9cfbf', '#c99a83', '#fff1cf', '#ffe2a6', false);
-    hill(H * 0.855, 28, '#9bb49c', 2.1);
-    hill(H * 0.91, 22, '#89a58e', 4.0);
+    ridge(H * 0.715, 34, ['#9fbdd7', '#8eabc6'], { phase: 0.7, blur: 4 });
+    ridge(H * 0.765, 32, ['#7f9fb7', '#6c8ca5'], { phase: 2.2, rough: 4 });
+    mistBand(H * 0.72, H * 0.14, '238,236,226', 0.25);
+    ridge(H * 0.83, 28, ['#7f9c88', '#688773'], { phase: 4.1, rough: 5 });
+    pines(H * 0.83, 28, 4.1, 42, 28, 58, '#5d7c6b', 0.92);
+    ridge(H * 0.895, 24, ['#5f7f6a', '#4c6d5a'], { phase: 1.5, rough: 5 });
+    pines(H * 0.895, 24, 1.5, 36, 42, 86, '#456553', 0.95);
+    ridge(H * 0.955, 14, ['#42604f', '#334d40'], { phase: 3.2 });
   }, { anisotropy: 8 });
 }
 

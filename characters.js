@@ -126,14 +126,15 @@ function buildCharacter() {
   const pantsMat = standard(0x3f4d64, { roughness: 0.86 });
   const skin = standard(0xf3c9a4, { roughness: 0.66 });
   const noseMat = standard(0xe7b08e, { roughness: 0.66 });
-  const hairMat = standard(0x4a3027, { roughness: 0.7 });
-  const hairHi = standard(0x5b3c31, { roughness: 0.76 });
+  const hairMat = standard(0x33231c, { roughness: 0.72 });
+  const hairHi = standard(0x453026, { roughness: 0.78 });
+  const browMat = standard(0x2e1f19, { roughness: 0.82 });
+  const eyeMat = standard(0x4c8f66, { roughness: 0.28 });
+  const pupilMat = standard(0x17231b, { roughness: 0.22 });
   const shoeMat = standard(0xf1ece4, { roughness: 0.6 });
   const soleMat = standard(0xd6cdc0, { roughness: 0.8 });
   const lensMat = standard(0x2b2c34, { roughness: 0.36, metalness: 0.3 });
-  const blushMat = standard(0xeb9e8c, { roughness: 0.85 });
-  const lipMat = standard(0xb55f58, { roughness: 0.6 });
-  const tieMat = standard(0xd97757, { roughness: 0.55 });
+  const lipMat = standard(0xb9836c, { roughness: 0.7 });
   const whiteMat = standard(0xfbf7f0, { roughness: 0.55 });
 
   /* ----- Torso ----- */
@@ -199,56 +200,65 @@ function buildCharacter() {
   face.scale.set(1, 0.96, 0.95);
   head.add(face);
 
-  // Hair volume, swept back so the face stays open.
-  const hair = sphere(0.34, hairMat, 32, 24);
-  hair.scale.set(1.0, 0.98, 0.98);
-  hair.position.set(0, 0.04, 0.07);
+  // Short cropped men's haircut: close at the back and sides, soft swept top.
+  const hair = sphere(0.345, hairMat, 32, 24);
+  hair.scale.set(1.02, 0.9, 1.0);
+  hair.position.set(0, 0.095, 0.065);
   head.add(hair);
 
-  // Top bun + terracotta hair tie.
-  const bun = sphere(0.15, hairMat, 24, 18);
-  bun.scale.set(1, 0.94, 1);
-  bun.position.set(0, 0.4, 0.12);
-  head.add(bun);
-  const bunTie = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.024, 10, 24), tieMat);
-  bunTie.rotation.x = Math.PI / 2;
-  bunTie.position.set(0, 0.335, 0.108);
-  head.add(bunTie);
+  const backHair = sphere(0.32, hairMat, 28, 20);
+  backHair.scale.set(1.0, 0.9, 0.72);
+  backHair.position.set(0, -0.01, 0.145);
+  head.add(backHair);
 
-  // Side-swept fringe.
-  const bangA = sphere(0.16, hairMat, 20, 14);
-  bangA.scale.set(1.1, 0.42, 0.46);
-  bangA.position.set(0.065, 0.235, -0.225);
-  bangA.rotation.z = 0.2;
-  head.add(bangA);
-  const bangB = sphere(0.14, hairHi, 20, 14);
-  bangB.scale.set(0.9, 0.38, 0.44);
-  bangB.position.set(-0.115, 0.218, -0.232);
-  bangB.rotation.z = -0.26;
-  head.add(bangB);
+  // Swept top volume.
+  const quiff = sphere(0.19, hairHi, 24, 16);
+  quiff.scale.set(1.18, 0.56, 0.9);
+  quiff.position.set(-0.045, 0.335, -0.075);
+  quiff.rotation.z = -0.16;
+  quiff.rotation.x = 0.12;
+  head.add(quiff);
+  const sweep = sphere(0.14, hairMat, 20, 14);
+  sweep.scale.set(1.0, 0.52, 0.8);
+  sweep.position.set(0.115, 0.3, -0.105);
+  sweep.rotation.z = 0.28;
+  head.add(sweep);
 
-  // Ears and little gold studs.
+  // Short sideburns and ears.
   for (const sx of [-1, 1]) {
+    const sideburn = roundedBox(0.045, 0.125, 0.07, 0.02, hairMat, 4);
+    sideburn.position.set(sx * 0.326, 0.008, -0.088);
+    sideburn.rotation.y = sx * 0.3;
+    head.add(sideburn);
+
     const ear = sphere(0.07, skin, 16, 12);
     ear.scale.set(0.62, 0.95, 0.85);
     ear.position.set(sx * 0.34, -0.015, -0.005);
     head.add(ear);
-
-    const stud = sphere(0.02, standard(0xd8b06a, { roughness: 0.3, metalness: 0.75 }), 10, 8);
-    stud.position.set(sx * 0.358, -0.082, -0.025);
-    head.add(stud);
   }
 
-  // Eyes, highlights, glasses.
+  // Green eyes with dark pupils, highlights and glasses.
   for (const sx of [-1, 1]) {
-    const eye = sphere(0.038, standard(0x2b2220, { roughness: 0.3 }), 16, 12);
-    eye.scale.set(0.72, 1.14, 0.45);
+    const eye = sphere(0.041, eyeMat, 18, 14);
+    eye.scale.set(0.78, 1.12, 0.42);
     eye.position.set(sx * 0.12, 0.03, -0.303);
     head.add(eye);
 
+    const pupil = sphere(0.022, pupilMat, 14, 10);
+    pupil.scale.set(0.8, 1.2, 0.4);
+    pupil.position.set(sx * 0.12, 0.03, -0.314);
+    head.add(pupil);
+
     const glint = sphere(0.011, whiteMat, 10, 8);
-    glint.position.set(sx * 0.12 - 0.012, 0.048, -0.317);
+    glint.position.set(sx * 0.12 - 0.012, 0.048, -0.322);
     head.add(glint);
+
+    // Thicker, straighter brows.
+    const brow = roundedBox(0.115, 0.024, 0.03, 0.011, browMat, 3);
+    brow.position.set(sx * 0.12, 0.136, -0.293);
+    brow.rotation.z = sx * -0.1;
+    brow.rotation.y = sx * -0.08;
+    head.add(brow);
 
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.011, 8, 26), lensMat);
     frame.position.set(sx * 0.12, 0.03, -0.322);
@@ -262,20 +272,13 @@ function buildCharacter() {
   bridge.position.set(0, 0.036, -0.322);
   head.add(bridge);
 
-  // Blush, nose, mouth.
-  for (const sx of [-1, 1]) {
-    const blush = sphere(0.05, blushMat, 14, 10);
-    blush.scale.set(1, 0.62, 0.24);
-    blush.position.set(sx * 0.205, -0.055, -0.252);
-    blush.rotation.y = sx * 0.62;
-    head.add(blush);
-  }
-  const nose = sphere(0.028, noseMat, 14, 10);
+  // Clean-shaven face: nose and a calm, natural mouth.
+  const nose = sphere(0.03, noseMat, 14, 10);
   nose.scale.set(1, 0.95, 1);
   nose.position.set(0, -0.025, -0.322);
   head.add(nose);
-  const mouth = sphere(0.06, lipMat, 16, 10);
-  mouth.scale.set(1, 0.3, 0.22);
+  const mouth = sphere(0.052, lipMat, 16, 10);
+  mouth.scale.set(1, 0.28, 0.22);
   mouth.position.set(0, -0.1, -0.309);
   head.add(mouth);
 
